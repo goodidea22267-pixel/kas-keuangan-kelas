@@ -1,7 +1,8 @@
 <script>
 // ===== BLOK: SCRIPT_CORE =====
 const KUNCI_TOKEN = 'tkn';
-let token = sessionStorage.getItem(KUNCI_TOKEN) || '';
+let token = '';
+try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
 let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 20000, periodeAktif: '' }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
@@ -559,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
     e.preventDefault();
     denganLoading($('btn-masuk'), 'Memeriksa…', async () => {
       const r = await panggil('login', $('input-username').value, $('input-password').value);
-      token = r.token; sessionStorage.setItem(KUNCI_TOKEN, token);
+      token = r.token; try { sessionStorage.setItem(KUNCI_TOKEN, token); } catch (e) { /* abaikan */ }
       $('input-password').value = '';
       await masukAplikasi();
     });

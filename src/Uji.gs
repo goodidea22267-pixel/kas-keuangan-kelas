@@ -306,5 +306,9 @@ function ujiUnik_(t) {
   if (!s) return;
   t.cek('Data ganda: NIS yang sama terdeteksi sudah dipakai', () => { const r = cekUnik(t.admin, 'SISWA', 'NIS', nis, ''); return !!(r.ok && r.data === true); });
   t.cek('Data ganda: ubah data sendiri tidak bentrok', () => { const r = cekUnik(t.admin, 'SISWA', 'NIS', nis, s.ID); return !!(r.ok && r.data === false); });
+  const rTolakPost = JSON.parse(doPost({ postData: { contents: JSON.stringify({ fn: 'setupDatabase', args: [] }) } }).getContent());
+  t.ditolak('Data ganda: akses fungsi terlarang lewat API ditolak', rTolakPost, /diizinkan/);
+  const rSesiPost = JSON.parse(doPost({ postData: { contents: JSON.stringify({ fn: 'muatAwal', args: ['0'.repeat(64)] }) } }).getContent());
+  t.ditolak('Data ganda: sesi palsu lewat API HP ditolak', rSesiPost, /Sesi berakhir/);
 }
 // ===== AKHIR BLOK: UJI SISTEM =====

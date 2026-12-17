@@ -229,6 +229,29 @@ function doGet(e) {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
 }
 
+function doPost(e) {
+  const keluarJson = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  try {
+    const izin = [
+      'login', 'keluar', 'cekVersi', 'muatAwal', 'gantiPasswordSaya', 'cekUnik',
+      'daftarIuran', 'simpanIuran', 'hapusIuran', 'rekapIuranSiswa', 'detailKuitansi',
+      'daftarTransaksi', 'simpanTransaksi', 'hapusTransaksi', 'ringkasanDashboard', 'laporanKas',
+      'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
+      'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
+      'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna'
+    ];
+    const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : null;
+    const fn = body && typeof body.fn === 'string' ? body.fn : '';
+    const args = body && Array.isArray(body.args) ? body.args : [];
+    if (izin.indexOf(fn) === -1 || typeof globalThis[fn] !== 'function') {
+      return keluarJson({ ok: false, pesan: 'Permintaan tidak diizinkan.', sesiHabis: false });
+    }
+    return keluarJson(globalThis[fn].apply(null, args));
+  } catch (err) {
+    return keluarJson({ ok: false, pesan: 'Permintaan tidak valid.', sesiHabis: false });
+  }
+}
+
 function include_(nama) {
   return HtmlService.createHtmlOutputFromFile(nama).getContent();
 }

@@ -39,9 +39,9 @@ function tanggalSah_(v, label, bolehMasaDepan) {
 }
 
 function periodeSah_(v, label) {
-  const s = String(v === null || v === undefined ? '' : v).trim();
-  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(s)) throw new Error(label + ' harus berformat YYYY-MM (contoh 2026-12).');
-  return s;
+  const s = String(v === null || v === undefined ? '' : v).trim().toUpperCase();
+  if (/^\d{4}-(0[1-9]|1[0-2])(?:-M[1-5]|-TAMBAHAN)?$/.test(s)) return s;
+  throw new Error(label + ' harus berformat YYYY-MM-M1..M5 (mingguan) atau YYYY-MM-TAMBAHAN.');
 }
 
 function hpOpsional_(v, label) {
@@ -300,16 +300,23 @@ function simpanPengaturan(token, input) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
     const saldoAwal = angka_(input && input.saldoAwal, 'Saldo Awal', 0, 1e12, true);
-    const kewajibanIuran = angka_(input && input.kewajibanIuran, 'Kewajiban Iuran per Periode', 1, 1e9, true);
+    const kewajibanIuran = angka_(input && input.kewajibanIuran, 'Kewajiban Kas Mingguan', 1, 1e9, true);
+    const batasSaldoMin = angka_(input && input.batasSaldoMin !== undefined ? input.batasSaldoMin : bacaPengaturan_().batasSaldoMin, 'Batas Saldo Minimum', 0, 1e12, true);
+    const nominalIuranTambahan = angka_(input && input.nominalIuranTambahan !== undefined ? input.nominalIuranTambahan : bacaPengaturan_().nominalIuranTambahan, 'Nominal Iuran Tambahan', 1, 1e9, true);
     return denganKunci_(() => {
       const lama = bacaPengaturan_();
       const props = PropertiesService.getScriptProperties();
       props.setProperty('SALDO_AWAL', String(saldoAwal));
       props.setProperty('KEWAJIBAN_IURAN', String(kewajibanIuran));
+      props.setProperty('BATAS_SALDO_MIN', String(batasSaldoMin));
+      props.setProperty('IURAN_TAMBAHAN', String(nominalIuranTambahan));
       hitungUlangSaldo_();
       hitungUlangStatusIuran_(null, null);
       catatAudit_(sesi, 'UBAH', 'Pengaturan', 'CONFIG',
-        'Saldo Awal: ' + lama.saldoAwal + ' -> ' + saldoAwal + '; Kewajiban Iuran: ' + lama.kewajibanIuran + ' -> ' + kewajibanIuran);
+        'Saldo Awal: ' + lama.saldoAwal + ' -> ' + saldoAwal +
+        '; Kas Mingguan: ' + lama.kewajibanIuran + ' -> ' + kewajibanIuran +
+        '; Batas Min: ' + lama.batasSaldoMin + ' -> ' + batasSaldoMin +
+        '; Iuran Tambahan: ' + lama.nominalIuranTambahan + ' -> ' + nominalIuranTambahan);
       return bacaPengaturan_();
     });
   });

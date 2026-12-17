@@ -274,13 +274,30 @@ function hariIni_() { return Utilities.formatDate(new Date(), Session.getScriptT
 // ===== AKHIR BLOK: DB =====
 
 // ===== BLOK: HELPER_KAS =====
+function periodeMingguDariTanggal_(tglStr) {
+  const s = normTanggal_(tglStr || hariIni_());
+  const hari = Math.max(1, Number(s.slice(8, 10)) || 1);
+  const minggu = Math.min(5, Math.ceil(hari / 7));
+  return s.slice(0, 7) + '-M' + minggu;
+}
+
 function bacaPengaturan_() {
   const props = PropertiesService.getScriptProperties();
+  const hari = hariIni_();
   return {
     saldoAwal: Number(props.getProperty('SALDO_AWAL') || 0),
-    kewajibanIuran: Number(props.getProperty('KEWAJIBAN_IURAN') || 20000),
-    periodeAktif: hariIni_().slice(0, 7)
+    kewajibanIuran: Number(props.getProperty('KEWAJIBAN_IURAN') || 5000),
+    batasSaldoMin: Number(props.getProperty('BATAS_SALDO_MIN') || 50000),
+    nominalIuranTambahan: Number(props.getProperty('IURAN_TAMBAHAN') || 10000),
+    bulanAktif: hari.slice(0, 7),
+    periodeAktif: periodeMingguDariTanggal_(hari)
   };
+}
+
+function kewajibanUntukPeriode_(periode, pengaturan) {
+  const p = normPeriode_(periode);
+  const cfg = pengaturan || bacaPengaturan_();
+  return /-TAMBAHAN$/i.test(p) ? cfg.nominalIuranTambahan : cfg.kewajibanIuran;
 }
 
 function catatAudit_(sesi, aksi, namaSheet, idData, rincian) {
@@ -299,7 +316,9 @@ function catatAudit_(sesi, aksi, namaSheet, idData, rincian) {
 }
 
 function normPeriode_(v) {
-  const s = String(bersihSel_(v) || '').trim();
+  const s = String(bersihSel_(v) || '').trim().toUpperCase();
+  if (/^\d{4}-(0[1-9]|1[0-2])-M[1-5]$/.test(s)) return s;
+  if (/^\d{4}-(0[1-9]|1[0-2])-TAMBAHAN$/.test(s)) return s;
   return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : s;
 }
 
@@ -351,7 +370,7 @@ function hitungUlangStatusIuran_(idSiswa, periode) {
   return denganKunci_(() => {
     const sh = sheetDari_(SHEETS.IURAN);
     const lastRow = sh.getLastRow();
-    const wajib = bacaPengaturan_().kewajibanIuran;
+    const pengaturan = bacaPengaturan_();
     const perTarget = periode ? normPeriode_(periode) : '';
     if (lastRow < 2) { hapusCache_(SHEETS.IURAN); return 'Belum Bayar'; }
     const lastCol = sh.getLastColumn();
@@ -367,7 +386,7 @@ function hitungUlangStatusIuran_(idSiswa, periode) {
       if (idSiswa && s !== String(idSiswa)) continue;
       if (perTarget && p !== perTarget) continue;
       const k = s + '|' + p;
-      if (!kelompok[k]) kelompok[k] = { total: 0, baris: [] };
+      if (!kelompok[k]) kelompok[k] = { periode: p, total: 0, baris: [] };
       kelompok[k].total += Number(r[iNom]) || 0;
       kelompok[k].baris.push(i);
     }
@@ -375,6 +394,7 @@ function hitungUlangStatusIuran_(idSiswa, periode) {
     let berubah = false;
     let statusHasil = 'Belum Bayar';
     Object.keys(kelompok).forEach(k => {
+      const wajib = kewajibanUntukPeriode_(kelompok[k].periode, pengaturan);
       const st = kelompok[k].total >= wajib ? 'Lunas' : 'Cicil';
       statusHasil = st;
       kelompok[k].baris.forEach(idx => {

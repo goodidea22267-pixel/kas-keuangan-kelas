@@ -218,11 +218,14 @@ function ujiSiswa_(t) {
 }
 
 function ujiIuranDanTransaksi_(t) {
-  t.bagian('Iuran & transaksi kas', 'sinkronisasi iuran ke transaksi kas tanpa ganda, status otomatis Lunas/Cicil, saldo otomatis, validasi tanggal/nominal, hak akses peran');
+  t.bagian('Iuran & transaksi kas', 'kas mingguan & iuran tambahan saat kas kurang, sinkronisasi ke transaksi kas tanpa ganda, status otomatis Lunas/Cicil, saldo otomatis, validasi & hak akses');
   if (!t.admin || !t.bendahara) return t.catat(false, 'Iuran & transaksi kas: uji dilewati', 'login uji gagal');
   const hari = hariIni_();
-  const periode = hari.slice(0, 7);
-  const wajib = bacaPengaturan_().kewajibanIuran;
+  const pengaturan = bacaPengaturan_();
+  const periode = pengaturan.periodeAktif;
+  const periodeTambahan = pengaturan.bulanAktif + '-TAMBAHAN';
+  const wajib = pengaturan.kewajibanIuran;
+  const wajibTamb = pengaturan.nominalIuranTambahan;
   const nis = 'UJI' + Utilities.getUuid().replace(/-/g, '').slice(0, 7);
   const s = t.ingat(SHEETS.SISWA, t.berhasil('Iuran & transaksi kas: siapkan siswa uji', simpanSiswa(t.admin, {
     NIS: nis, NamaSiswa: 'UJI Pembayar', Kelas: 'X IPA 2', ID_Pengguna: t.siswaAkunId, Status: 'Aktif'
@@ -240,7 +243,7 @@ function ujiIuranDanTransaksi_(t) {
   t.ditolak('Iuran & transaksi kas: tanggal masa depan ditolak', simpanIuran(t.bendahara, { Tanggal: '2099-12-31', ID_Siswa: s.ID, Periode: periode, Nominal: 5000 }), /masa depan/);
   if (t.guru) t.ditolak('Iuran & transaksi kas: Guru mencatat iuran → ditolak', simpanIuran(t.guru, { Tanggal: hari, ID_Siswa: s.ID, Periode: periode, Nominal: 5000 }), /akses/);
 
-  const i1 = t.ingat(SHEETS.IURAN, t.berhasil('Iuran & transaksi kas: Bendahara catat cicilan pertama', simpanIuran(t.bendahara, {
+  const i1 = t.ingat(SHEETS.IURAN, t.berhasil('Iuran & transaksi kas: Bendahara catat cicilan kas mingguan', simpanIuran(t.bendahara, {
     Tanggal: hari, ID_Siswa: s.ID, Periode: periode, Nominal: cicilNom, Keterangan: 'UJI cicil 1'
   })));
   if (i1 && i1.ID_Transaksi) t.ingat(SHEETS.TRANSAKSI, { ID: i1.ID_Transaksi });
@@ -249,11 +252,18 @@ function ujiIuranDanTransaksi_(t) {
     return !!i1 && !!i1.ID_Transaksi && r.saldoSaatIni === saldoAwalUji + cicilNom && (cicilNom < wajib ? i1.StatusBayar === 'Cicil' : i1.StatusBayar === 'Lunas');
   });
 
-  const i2 = t.ingat(SHEETS.IURAN, t.berhasil('Iuran & transaksi kas: Bendahara catat pelunasan', simpanIuran(t.bendahara, {
+  const i2 = t.ingat(SHEETS.IURAN, t.berhasil('Iuran & transaksi kas: Bendahara catat pelunasan kas mingguan', simpanIuran(t.bendahara, {
     Tanggal: hari, ID_Siswa: s.ID, Periode: periode, Nominal: sisaNom, Keterangan: 'UJI lunas'
   })));
   if (i2 && i2.ID_Transaksi) t.ingat(SHEETS.TRANSAKSI, { ID: i2.ID_Transaksi });
-  t.cek('Iuran & transaksi kas: status otomatis menjadi Lunas', () => !!i2 && i2.StatusBayar === 'Lunas');
+  t.cek('Iuran & transaksi kas: status kas mingguan otomatis menjadi Lunas', () => !!i2 && i2.StatusBayar === 'Lunas');
+
+  const iTamb = t.ingat(SHEETS.IURAN, t.berhasil('Iuran & transaksi kas: Bendahara catat iuran tambahan (kas kurang)', simpanIuran(t.bendahara, {
+    Tanggal: hari, ID_Siswa: s.ID, Periode: periodeTambahan, Nominal: wajibTamb, Keterangan: 'UJI iuran tambahan'
+  })));
+  if (iTamb && iTamb.ID_Transaksi) t.ingat(SHEETS.TRANSAKSI, { ID: iTamb.ID_Transaksi });
+  t.cek('Iuran & transaksi kas: iuran tambahan otomatis Lunas & masuk saldo', () =>
+    !!iTamb && iTamb.StatusBayar === 'Lunas' && hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji + cicilNom + sisaNom + wajibTamb);
 
   t.ditolak('Iuran & transaksi kas: hapus siswa yang sudah bayar → ditolak', hapusSiswa(t.admin, s.ID), /sudah dipakai/);
   if (i1 && i1.ID_Transaksi) {
@@ -272,12 +282,13 @@ function ujiIuranDanTransaksi_(t) {
     Tanggal: hari, Jenis: 'Pengeluaran', ID_Kategori: katKeluar.ID, Nominal: 2500, Keterangan: 'UJI beli spidol'
   })));
   t.cek('Iuran & transaksi kas: saldo otomatis berkurang sesuai pengeluaran', () =>
-    hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji + cicilNom + sisaNom - 2500);
+    hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji + cicilNom + sisaNom + wajibTamb - 2500);
 
   t.ditolak('Iuran & transaksi kas: hapus kategori yang sudah dipakai → ditolak', hapusKategori(t.admin, katKeluar.ID), /sudah dipakai/);
   if (t.bendahara && trxKeluar) t.ditolak('Iuran & transaksi kas: Bendahara menghapus transaksi → ditolak', hapusTransaksi(t.bendahara, trxKeluar.ID), /akses/);
 
   if (trxKeluar) t.berhasil('Iuran & transaksi kas: Admin hapus pengeluaran', hapusTransaksi(t.admin, trxKeluar.ID));
+  if (iTamb) t.berhasil('Iuran & transaksi kas: Admin hapus iuran tambahan', hapusIuran(t.admin, iTamb.ID));
   if (i2) t.berhasil('Iuran & transaksi kas: Admin hapus iuran pelunasan', hapusIuran(t.admin, i2.ID));
   if (i1) t.berhasil('Iuran & transaksi kas: Admin hapus iuran cicilan', hapusIuran(t.admin, i1.ID));
   t.cek('Iuran & transaksi kas: saldo kembali persis ke posisi awal setelah hapus', () =>

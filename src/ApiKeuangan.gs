@@ -23,7 +23,16 @@ function halamanIuran_(sesi, opsi) {
   }
   const saring = b => {
     if (sesi.role === 'Siswa' && String(b.ID_Siswa) !== siswaMilik) return false;
-    if (opsi.periode && normPeriode_(b.Periode) !== normPeriode_(opsi.periode)) return false;
+    const perBaris = normPeriode_(b.Periode);
+    if (opsi.periode) {
+      const fPer = normPeriode_(opsi.periode);
+      if (fPer.length === 7) { if (!perBaris.startsWith(fPer)) return false; }
+      else if (perBaris !== fPer) return false;
+    }
+    if (opsi.minggu) {
+      const tag = '-' + String(opsi.minggu).trim().toUpperCase();
+      if (!perBaris.endsWith(tag)) return false;
+    }
     if (opsi.status && String(b.StatusBayar) !== String(opsi.status)) return false;
     if (opsi.idSiswa && String(b.ID_Siswa) !== String(opsi.idSiswa)) return false;
     return true;
@@ -62,7 +71,7 @@ function simpanIuranInternal_(sesi, input) {
     if (!siswa) throw new Error('Data siswa tidak ditemukan.');
     if (String(siswa.Status || 'Aktif') !== 'Aktif') throw new Error('Siswa berstatus Nonaktif tidak dapat dicatat iurannya.');
     const katIuran = cariKategoriIuran_();
-    const blnKode = periode.replace('-', '');
+    const blnKode = periode.replace(/[^0-9A-Z]/g, '').slice(0, 8);
     const noKuitansi = nomorUrutDokumen_('NO_KWT', 'KWT-' + blnKode);
     const kodeTrx = nomorUrutDokumen_('NO_TRX', 'TRX-' + tgl.replace(/-/g, '').slice(0, 6));
     const iuran = tambahBaris_(SHEETS.IURAN, {
@@ -76,7 +85,8 @@ function simpanIuranInternal_(sesi, input) {
       ID_Transaksi: '',
       DicatatOleh: sesi.id
     });
-    const ketTrx = 'Iuran kas ' + siswa.NamaSiswa + ' (' + periode + ')' + (ket ? ' - ' + ket : '');
+    const labelJenis = /-TAMBAHAN$/i.test(periode) ? 'Iuran tambahan ' : 'Kas mingguan ';
+    const ketTrx = labelJenis + siswa.NamaSiswa + ' (' + periode + ')' + (ket ? ' - ' + ket : '');
     const trx = tambahBaris_(SHEETS.TRANSAKSI, {
       KodeTransaksi: kodeTrx,
       Tanggal: tgl,
@@ -136,8 +146,9 @@ function hapusIuran(token, id) {
 function rekapIuranSiswa(token, periode) {
   return respon_(() => {
     const sesi = cekSesi_(token, null);
-    const per = periodeSah_(periode || hariIni_().slice(0, 7), 'Periode');
-    const wajib = bacaPengaturan_().kewajibanIuran;
+    const pengaturan = bacaPengaturan_();
+    const per = periodeSah_(periode || pengaturan.periodeAktif, 'Periode');
+    const wajib = kewajibanUntukPeriode_(per, pengaturan);
     let siswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
     if (sesi.role === 'Siswa') siswa = siswa.filter(s => String(s.ID_Pengguna) === sesi.id);
     const iuran = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === per);
@@ -179,8 +190,8 @@ function detailKuitansi(token, idIuran) {
     if (sesi.role === 'Siswa' && (!siswa || String(siswa.ID_Pengguna) !== sesi.id)) {
       throw new Error('Anda tidak memiliki akses ke kuitansi ini.');
     }
-    const wajib = bacaPengaturan_().kewajibanIuran;
     const perIuran = normPeriode_(iuran.Periode);
+    const wajib = kewajibanUntukPeriode_(perIuran, bacaPengaturan_());
     const totalPeriode = bacaTabel_(SHEETS.IURAN, true)
       .filter(x => String(x.ID_Siswa) === String(iuran.ID_Siswa) && normPeriode_(x.Periode) === perIuran)
       .reduce((acc, x) => acc + (Number(x.Nominal) || 0), 0);
@@ -333,7 +344,9 @@ function ringkasanDashboard(token) {
 
 function hitungRingkasanDashboard_(sesi) {
   const pengaturan = bacaPengaturan_();
-  const bulanIni = pengaturan.periodeAktif;
+  const bulanIni = pengaturan.bulanAktif;
+  const mingguIni = pengaturan.periodeAktif;
+  const periodeTambahan = bulanIni + '-TAMBAHAN';
   const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, true);
   let totalMasuk = 0, totalKeluar = 0, masukBulan = 0, keluarBulan = 0;
   const perBulan = {};
@@ -353,8 +366,9 @@ function hitungRingkasanDashboard_(sesi) {
     }
   });
   const saldoSaatIni = pengaturan.saldoAwal + totalMasuk - totalKeluar;
+  const kasKurang = saldoSaatIni < pengaturan.batasSaldoMin;
+  const selisihKasKurang = Math.max(0, pengaturan.batasSaldoMin - saldoSaatIni);
 
-  // 6 bulan terakhir untuk grafik
   const labelBulan = [], dataMasuk = [], dataKeluar = [];
   const skrg = new Date();
   for (let i = 5; i >= 0; i--) {
@@ -366,14 +380,19 @@ function hitungRingkasanDashboard_(sesi) {
   }
 
   const semuaSiswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
-  const iuranBulan = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === bulanIni);
-  const bayarBulan = {};
-  iuranBulan.forEach(x => { bayarBulan[String(x.ID_Siswa)] = (bayarBulan[String(x.ID_Siswa)] || 0) + (Number(x.Nominal) || 0); });
+  const semuaIuran = bacaTabel_(SHEETS.IURAN, true);
+  const bayarMinggu = {}, bayarTambahan = {};
+  semuaIuran.forEach(x => {
+    const p = normPeriode_(x.Periode);
+    const k = String(x.ID_Siswa);
+    if (p === mingguIni) bayarMinggu[k] = (bayarMinggu[k] || 0) + (Number(x.Nominal) || 0);
+    if (p === periodeTambahan) bayarTambahan[k] = (bayarTambahan[k] || 0) + (Number(x.Nominal) || 0);
+  });
 
   let jmlLunas = 0, jmlBelumLunas = 0;
   const belumLunas = [];
   semuaSiswa.forEach(s => {
-    const dibayar = bayarBulan[String(s.ID)] || 0;
+    const dibayar = bayarMinggu[String(s.ID)] || 0;
     if (dibayar >= pengaturan.kewajibanIuran) jmlLunas++;
     else {
       jmlBelumLunas++;
@@ -391,22 +410,34 @@ function hitungRingkasanDashboard_(sesi) {
   if (sesi.role === 'Siswa') {
     const own = semuaSiswa.find(s => String(s.ID_Pengguna) === sesi.id);
     if (own) {
-      const dibayar = bayarBulan[String(own.ID)] || 0;
+      const dibayar = bayarMinggu[String(own.ID)] || 0;
+      const dibayarTamb = bayarTambahan[String(own.ID)] || 0;
       statusPribadi = {
         tertaut: true, NamaSiswa: own.NamaSiswa, NIS: own.NIS, Kelas: own.Kelas,
-        periode: bulanIni, kewajiban: pengaturan.kewajibanIuran, dibayar: dibayar,
+        periode: mingguIni, kewajiban: pengaturan.kewajibanIuran, dibayar: dibayar,
         kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
-        status: dibayar >= pengaturan.kewajibanIuran ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar')
+        status: dibayar >= pengaturan.kewajibanIuran ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar'),
+        periodeTambahan: periodeTambahan,
+        kewajibanTambahan: pengaturan.nominalIuranTambahan,
+        dibayarTambahan: dibayarTamb,
+        kurangTambahan: Math.max(0, pengaturan.nominalIuranTambahan - dibayarTamb),
+        statusTambahan: dibayarTamb >= pengaturan.nominalIuranTambahan ? 'Lunas' : (dibayarTamb > 0 ? 'Cicil' : 'Belum Bayar')
       };
     } else {
-      statusPribadi = { tertaut: false, periode: bulanIni, kewajiban: pengaturan.kewajibanIuran };
+      statusPribadi = { tertaut: false, periode: mingguIni, kewajiban: pengaturan.kewajibanIuran };
     }
   }
 
   return {
     bulanIni: bulanIni,
+    mingguIni: mingguIni,
+    periodeTambahan: periodeTambahan,
     saldoAwal: pengaturan.saldoAwal,
     kewajibanIuran: pengaturan.kewajibanIuran,
+    batasSaldoMin: pengaturan.batasSaldoMin,
+    nominalIuranTambahan: pengaturan.nominalIuranTambahan,
+    kasKurang: kasKurang,
+    selisihKasKurang: selisihKasKurang,
     saldoSaatIni: saldoSaatIni,
     totalMasuk: totalMasuk,
     totalKeluar: totalKeluar,

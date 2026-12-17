@@ -3,7 +3,7 @@
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 20000, periodeAktif: '' }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -376,6 +376,14 @@ function muatChart() {
 }
 
 const rupiah = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+function labelPeriode(p) {
+  const s = String(p || '').trim().toUpperCase();
+  const m = s.match(/^(\d{4}-\d{2})-M([1-5])$/);
+  if (m) return m[1] + ' · Minggu ' + m[2];
+  const t = s.match(/^(\d{4}-\d{2})-TAMBAHAN$/);
+  if (t) return t[1] + ' · Iuran Tambahan';
+  return s || '-';
+}
 const selCsv = v => { let s = String(v === null || v === undefined ? '' : v);
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 

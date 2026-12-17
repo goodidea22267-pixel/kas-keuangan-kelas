@@ -38,6 +38,7 @@ a:hover { text-decoration: underline; }
 /* ===== BLOK: KOMPONEN ===== */
 .kartu { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
 .kartu-sorot { border-left: 4px solid var(--primary); }
+.kartu-peringatan { border-left: 4px solid var(--peringatan); background: var(--peringatan-bg); }
 .kepala-kartu { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .kepala-halaman { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
 .baris-aksi { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -107,6 +108,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 .bungkus-grafik { position: relative; min-height: 220px; }
 .ringkas-baris { display: flex; gap: 16px; flex-wrap: wrap; padding: 10px 12px; background: #FAFAF8; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; font-size: 13px; }
 .form-sebaris { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.form-pengaturan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .aksi-form-sebaris { display: flex; align-items: flex-end; }
 /* ===== AKHIR BLOK: KOMPONEN ===== */
 
@@ -166,7 +168,7 @@ textarea.input { min-height: 76px; resize: vertical; }
   .sidebar { width: 200px; }
   .strip-angka { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-dash { grid-template-columns: 1fr; }
-  .form-sebaris { grid-template-columns: 1fr; }
+  .form-sebaris, .form-pengaturan-grid { grid-template-columns: 1fr; }
 }
 
 /* ===== BLOK: RESPONSIF_HP ===== */
@@ -303,6 +305,7 @@ textarea.input { min-height: 76px; resize: vertical; }
           <span id="dash-tanda-segar" class="redup kecil"></span>
         </div>
 
+        <div id="kartu-kas-kurang" class="kartu kartu-peringatan disembunyikan" data-kosongkan></div>
         <div id="kartu-status-siswa" class="kartu kartu-sorot disembunyikan" data-kosongkan></div>
 
         <div class="strip-angka">
@@ -322,7 +325,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <span id="stat-keluar-total" class="redup kecil">-</span>
           </div>
           <div class="kartu kartu-angka">
-            <span class="label-angka">Status Iuran Bulan Ini</span>
+            <span class="label-angka">Kas Minggu Ini</span>
             <strong id="stat-iuran-bulan" class="nilai-angka">-</strong>
             <span id="stat-iuran-ket" class="redup kecil">-</span>
           </div>
@@ -341,7 +344,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 
           <div id="kartu-belum-lunas" class="kartu">
             <div class="kepala-kartu">
-              <h3>Siswa Belum Lunas Bulan Ini</h3>
+              <h3>Siswa Belum Lunas Minggu Ini</h3>
               <button type="button" id="btn-lihat-rekap-dash" class="tombol kecil">Lihat Rekap</button>
             </div>
             <div class="pembungkus-tabel">
@@ -362,10 +365,11 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div class="kepala-halaman">
           <div>
             <h2>Iuran Siswa</h2>
-            <p class="redup kecil">Pembayaran iuran otomatis tercatat sebagai pemasukan kas kelas</p>
+            <p class="redup kecil">Kas rutin seminggu sekali dan iuran tambahan saat kas kurang (otomatis masuk arus kas)</p>
           </div>
           <div class="baris-aksi">
-            <button type="button" id="btn-tambah-iuran" class="tombol tombol-utama" data-roles="Admin,Bendahara">Catat Iuran</button>
+            <button type="button" id="btn-tambah-iuran" class="tombol tombol-utama" data-roles="Admin,Bendahara">Catat Kas Mingguan</button>
+            <button type="button" id="btn-tambah-iuran-tambahan" class="tombol" data-roles="Admin,Bendahara">Catat Iuran Tambahan</button>
           </div>
         </div>
 
@@ -377,7 +381,16 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div id="panel-iuran-riwayat" class="kartu">
           <div class="bilah-filter">
             <input id="cari-iuran" class="input" type="search" placeholder="Cari no kuitansi, nama siswa, NIS…">
-            <input id="filter-iuran-periode" class="input" type="month" aria-label="Filter periode">
+            <input id="filter-iuran-periode" class="input" type="month" aria-label="Filter bulan">
+            <select id="filter-iuran-minggu" class="input" aria-label="Filter minggu atau iuran tambahan">
+              <option value="">Semua Minggu & Tambahan</option>
+              <option value="M1">Minggu 1</option>
+              <option value="M2">Minggu 2</option>
+              <option value="M3">Minggu 3</option>
+              <option value="M4">Minggu 4</option>
+              <option value="M5">Minggu 5</option>
+              <option value="TAMBAHAN">Iuran Tambahan</option>
+            </select>
             <select id="filter-iuran-status" class="input" aria-label="Filter status">
               <option value="">Semua Status</option>
               <option value="Lunas">Lunas</option>
@@ -404,7 +417,15 @@ textarea.input { min-height: 76px; resize: vertical; }
 
         <div id="panel-iuran-rekap" class="kartu disembunyikan">
           <div class="bilah-filter">
-            <input id="rekap-iuran-periode" class="input" type="month" aria-label="Periode rekap">
+            <input id="rekap-iuran-periode" class="input" type="month" aria-label="Bulan rekap">
+            <select id="rekap-iuran-minggu" class="input" aria-label="Minggu atau iuran tambahan">
+              <option value="M1">Minggu 1</option>
+              <option value="M2">Minggu 2</option>
+              <option value="M3">Minggu 3</option>
+              <option value="M4">Minggu 4</option>
+              <option value="M5">Minggu 5</option>
+              <option value="TAMBAHAN">Iuran Tambahan (Kas Kurang)</option>
+            </select>
             <button type="button" id="btn-muat-rekap-iuran" class="tombol">Tampilkan</button>
             <button type="button" id="btn-cetak-rekap-iuran" class="tombol">Cetak / PDF</button>
             <button type="button" id="btn-csv-rekap-iuran" class="tombol">Ekspor CSV</button>
@@ -657,17 +678,29 @@ textarea.input { min-height: 76px; resize: vertical; }
         </div>
 
         <div id="kartu-pengaturan" class="kartu" data-roles="Admin">
-          <h3>Pengaturan Kas</h3>
-          <form id="form-pengaturan" class="form-sebaris" novalidate>
+          <h3>Pengaturan Kas Mingguan & Iuran Tambahan</h3>
+          <form id="form-pengaturan" class="form-pengaturan-grid" novalidate>
             <div class="medan">
               <label for="set-saldo-awal">Saldo Awal Kas (Rp) *</label>
               <input id="set-saldo-awal" name="saldoAwal" class="input" type="number" min="0" step="1" required data-label="Saldo Awal">
               <div id="set-saldo-awal-salah" class="pesan-salah" aria-live="polite"></div>
             </div>
             <div class="medan">
-              <label for="set-kewajiban-iuran">Kewajiban Iuran per Bulan (Rp) *</label>
-              <input id="set-kewajiban-iuran" name="kewajibanIuran" class="input" type="number" min="1" step="1" required data-label="Kewajiban Iuran">
+              <label for="set-kewajiban-iuran">Kewajiban Kas Mingguan (Rp/minggu) *</label>
+              <input id="set-kewajiban-iuran" name="kewajibanIuran" class="input" type="number" min="1" step="1" required data-label="Kewajiban Kas Mingguan">
               <div id="set-kewajiban-iuran-salah" class="pesan-salah" aria-live="polite"></div>
+            </div>
+            <div class="medan">
+              <label for="set-batas-saldo">Batas Saldo Minimum Kas (Rp) *</label>
+              <input id="set-batas-saldo" name="batasSaldoMin" class="input" type="number" min="0" step="1" required data-label="Batas Saldo Minimum">
+              <div class="petunjuk">Jika saldo kas di bawah angka ini, muncul peringatan iuran tambahan.</div>
+              <div id="set-batas-saldo-salah" class="pesan-salah" aria-live="polite"></div>
+            </div>
+            <div class="medan">
+              <label for="set-iuran-tambahan">Nominal Iuran Tambahan (Rp/siswa) *</label>
+              <input id="set-iuran-tambahan" name="nominalIuranTambahan" class="input" type="number" min="1" step="1" required data-label="Nominal Iuran Tambahan">
+              <div class="petunjuk">Target iuran per siswa saat kas kurang.</div>
+              <div id="set-iuran-tambahan-salah" class="pesan-salah" aria-live="polite"></div>
             </div>
             <div class="medan aksi-form-sebaris">
               <button type="submit" id="btn-simpan-pengaturan" class="tombol tombol-utama">Simpan Pengaturan</button>
@@ -780,7 +813,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 20000, periodeAktif: '' }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -1153,6 +1186,14 @@ function muatChart() {
 }
 
 const rupiah = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+function labelPeriode(p) {
+  const s = String(p || '').trim().toUpperCase();
+  const m = s.match(/^(\d{4}-\d{2})-M([1-5])$/);
+  if (m) return m[1] + ' · Minggu ' + m[2];
+  const t = s.match(/^(\d{4}-\d{2})-TAMBAHAN$/);
+  if (t) return t[1] + ' · Iuran Tambahan';
+  return s || '-';
+}
 const selCsv = v => { let s = String(v === null || v === undefined ? '' : v);
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 
@@ -1363,16 +1404,39 @@ let dataLaporanTerakhir = null;
 
 function renderDashboard(r, dariLokal) {
   if (!r) return;
-  $('dash-periode').textContent = 'Periode aktif: ' + (r.bulanIni || '-') + ' · Kewajiban iuran: ' + rupiah(r.kewajibanIuran) + '/bulan';
+  const mingguLbl = labelPeriode(r.mingguIni || r.bulanIni);
+  $('dash-periode').textContent = 'Periode aktif: ' + mingguLbl + ' · Kas mingguan: ' + rupiah(r.kewajibanIuran) + '/minggu · Batas min: ' + rupiah(r.batasSaldoMin);
   $('dash-tanda-segar').textContent = dariLokal ? 'Memperbarui…' : '';
   $('stat-saldo').textContent = rupiah(r.saldoSaatIni);
-  $('stat-saldo-ket').textContent = 'Saldo awal ' + rupiah(r.saldoAwal);
+  $('stat-saldo-ket').textContent = r.kasKurang
+    ? 'Di bawah batas min ' + rupiah(r.batasSaldoMin)
+    : 'Saldo awal ' + rupiah(r.saldoAwal);
   $('stat-masuk-bulan').textContent = rupiah(r.masukBulan);
   $('stat-masuk-total').textContent = 'Total semua: ' + rupiah(r.totalMasuk);
   $('stat-keluar-bulan').textContent = rupiah(r.keluarBulan);
   $('stat-keluar-total').textContent = 'Total semua: ' + rupiah(r.totalKeluar);
   $('stat-iuran-bulan').textContent = r.jmlLunas + ' / ' + r.totalSiswa + ' Lunas';
-  $('stat-iuran-ket').textContent = r.jmlBelumLunas + ' siswa belum lunas';
+  $('stat-iuran-ket').textContent = r.jmlBelumLunas + ' belum lunas (' + mingguLbl + ')';
+
+  const kartuKurang = $('kartu-kas-kurang');
+  if (r.kasKurang) {
+    kartuKurang.classList.remove('disembunyikan');
+    const bisaCatat = pengguna && (pengguna.role === 'Admin' || pengguna.role === 'Bendahara');
+    const isiKurang = [
+      el('div', {},
+        el('h3', {}, 'Saldo Kas Kurang — Perlu Iuran Tambahan'),
+        el('p', { class: 'kecil' }, 'Saldo saat ini ' + rupiah(r.saldoSaatIni) + ' (kurang ' + rupiah(r.selisihKasKurang) +
+          ' dari batas minimum ' + rupiah(r.batasSaldoMin) + '). Target Iuran Tambahan: ' + rupiah(r.nominalIuranTambahan) + '/siswa.'))
+    ];
+    if (bisaCatat) {
+      isiKurang.push(el('button', { type: 'button', class: 'tombol tombol-utama',
+        onclick: () => { bukaMenu('iuran'); bukaFormIuran(null, null, 'tambahan'); } }, 'Catat Iuran Tambahan'));
+    }
+    kartuKurang.replaceChildren(el('div', { class: 'kepala-kartu' }, isiKurang));
+  } else {
+    kartuKurang.classList.add('disembunyikan');
+    kartuKurang.replaceChildren();
+  }
 
   const kartuSiswa = $('kartu-status-siswa');
   const kartuBelum = $('kartu-belum-lunas');
@@ -1381,26 +1445,33 @@ function renderDashboard(r, dariLokal) {
     kartuSiswa.classList.remove('disembunyikan');
     const sp = r.statusPribadi;
     if (sp.tertaut) {
-      kartuSiswa.replaceChildren(
+      const blokSiswa = [
         el('div', { class: 'kepala-kartu' },
-          el('div', {}, el('h3', {}, 'Status Iuran Saya (' + sp.periode + ')'),
+          el('div', {}, el('h3', {}, 'Status Kas Mingguan Saya (' + labelPeriode(sp.periode) + ')'),
             el('p', { class: 'redup kecil' }, sp.NamaSiswa + ' · NIS ' + sp.NIS + ' · ' + sp.Kelas)),
           badgeStatus(sp.status)),
         el('div', { class: 'ringkas-baris' },
           el('span', {}, 'Kewajiban: ', el('strong', {}, rupiah(sp.kewajiban))),
           el('span', {}, 'Sudah Dibayar: ', el('strong', { class: 'teks-sukses' }, rupiah(sp.dibayar))),
-          el('span', {}, 'Kekurangan: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang)))));
+          el('span', {}, 'Kekurangan: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang))))
+      ];
+      if (r.kasKurang || sp.dibayarTambahan > 0) {
+        blokSiswa.push(el('div', { class: 'ringkas-baris' },
+          el('span', {}, 'Iuran Tambahan (' + labelPeriode(sp.periodeTambahan) + '): ', badgeStatus(sp.statusTambahan)),
+          el('span', {}, 'Dibayar: ', el('strong', {}, rupiah(sp.dibayarTambahan) + ' / ' + rupiah(sp.kewajibanTambahan)))));
+      }
+      kartuSiswa.replaceChildren(...blokSiswa);
     } else {
       kartuSiswa.replaceChildren(
-        el('h3', {}, 'Status Iuran Saya'),
-        el('p', { class: 'redup' }, 'Akun login Anda belum ditautkan ke Data Siswa. Hubungi Admin agar status iuran pribadi Anda tampil di sini.'));
+        el('h3', {}, 'Status Kas Mingguan Saya'),
+        el('p', { class: 'redup' }, 'Akun login Anda belum ditautkan ke Data Siswa. Hubungi Admin agar status kas pribadi Anda tampil di sini.'));
     }
   } else {
     kartuSiswa.classList.add('disembunyikan');
     kartuBelum.classList.remove('disembunyikan');
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Semua siswa aktif sudah lunas bulan ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
     } else {
       tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
         el('td', { 'data-label': 'Siswa' }, x.NamaSiswa),
@@ -1460,7 +1531,7 @@ function renderIuran(st, dariLokal) {
       el('td', { 'data-label': 'No Kuitansi' }, o.NoKuitansi || '…'),
       el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
       el('td', { 'data-label': 'Siswa' }, o.NamaSiswa + (o.Kelas ? ' (' + o.Kelas + ')' : '')),
-      el('td', { 'data-label': 'Periode' }, o.Periode),
+      el('td', { 'data-label': 'Periode' }, labelPeriode(o.Periode)),
       el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(o.Nominal)),
       el('td', { 'data-label': 'Status' }, badgeStatus(o.StatusBayar)),
       el('td', { 'data-label': 'Pencatat' }, o.NamaPencatat || '-'),
@@ -1468,20 +1539,56 @@ function renderIuran(st, dariLokal) {
   }));
 }
 
-function bukaFormIuran(isian, galat) {
+function bukaFormIuran(isian, galat, modeAwal) {
   const v = isian || {};
+  const perDefault = v.Periode || pengaturanApp.periodeAktif || (hariIniServer.slice(0, 7) + '-M1');
+  const isTambahanAwal = modeAwal === 'tambahan' || /-TAMBAHAN$/i.test(perDefault);
+  const bulanAwal = perDefault.slice(0, 7) || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
+  const mMatch = perDefault.match(/-M([1-5])$/i);
+  const mingguAwal = mMatch ? ('M' + mMatch[1]) : 'M1';
+
   const siswaAktif = (master.siswa || []).filter(s => String(s.Status || 'Aktif') === 'Aktif');
   const selSiswa = el('select', { class: 'input', name: 'ID_Siswa', required: '' },
     el('option', { value: '' }, '-- Pilih Siswa --'),
     siswaAktif.map(s => el('option', { value: s.ID }, s.NamaSiswa + ' (' + s.NIS + ' · ' + s.Kelas + ')')));
   if (v.ID_Siswa) selSiswa.value = v.ID_Siswa;
 
+  const selJenisIuran = el('select', { class: 'input', name: 'JenisIuran', required: '' },
+    el('option', { value: 'mingguan' }, 'Kas Mingguan (Rutin 1x Seminggu)'),
+    el('option', { value: 'tambahan' }, 'Iuran Tambahan (Saat Kas Kurang)'));
+  selJenisIuran.value = isTambahanAwal ? 'tambahan' : 'mingguan';
+
+  const inpBulan = el('input', { class: 'input', name: 'Bulan', type: 'month', value: bulanAwal, required: '' });
+  const selMinggu = el('select', { class: 'input', name: 'Minggu', required: '' },
+    el('option', { value: 'M1' }, 'Minggu 1'),
+    el('option', { value: 'M2' }, 'Minggu 2'),
+    el('option', { value: 'M3' }, 'Minggu 3'),
+    el('option', { value: 'M4' }, 'Minggu 4'),
+    el('option', { value: 'M5' }, 'Minggu 5'));
+  selMinggu.value = mingguAwal;
+  const medanMinggu = medan('Minggu ke-', selMinggu);
+
+  const nomDefault = v.Nominal || (isTambahanAwal ? (pengaturanApp.nominalIuranTambahan || 10000) : (pengaturanApp.kewajibanIuran || 5000));
+  const inpNom = el('input', { class: 'input', name: 'Nominal', type: 'number', min: '1', step: '1', value: nomDefault, required: '' });
+  const medanNom = medan('Nominal (Rp)', inpNom,
+    'Kas mingguan: ' + rupiah(pengaturanApp.kewajibanIuran) + ' · Iuran tambahan: ' + rupiah(pengaturanApp.nominalIuranTambahan));
+
+  const perbaruiMode = ubahNom => {
+    const tamb = selJenisIuran.value === 'tambahan';
+    medanMinggu.classList.toggle('disembunyikan', tamb);
+    selMinggu.required = !tamb;
+    if (ubahNom) inpNom.value = tamb ? (pengaturanApp.nominalIuranTambahan || 10000) : (pengaturanApp.kewajibanIuran || 5000);
+  };
+  perbaruiMode(false);
+  selJenisIuran.addEventListener('change', () => perbaruiMode(true));
+
   const f = el('form', {},
+    medan('Jenis Pembayaran', selJenisIuran),
     medan('Siswa', selSiswa),
-    medan('Periode (Bulan)', el('input', { class: 'input', name: 'Periode', type: 'month', value: v.Periode || pengaturanApp.periodeAktif || hariIniServer.slice(0, 7), required: '' })),
+    medan('Bulan', inpBulan),
+    medanMinggu,
     medan('Tanggal Bayar', el('input', { class: 'input', name: 'Tanggal', type: 'date', value: v.Tanggal || hariIniServer, max: hariIniServer, required: '' })),
-    medan('Nominal (Rp)', el('input', { class: 'input', name: 'Nominal', type: 'number', min: '1', step: '1', value: v.Nominal || pengaturanApp.kewajibanIuran || 20000, required: '' }),
-      'Kewajiban per bulan: ' + rupiah(pengaturanApp.kewajibanIuran)),
+    medanNom,
     medan('Keterangan', el('textarea', { class: 'input', name: 'Keterangan', maxlength: '500' }, v.Keterangan || '')),
     el('div', { class: 'aksi-modal' },
       el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
@@ -1490,21 +1597,24 @@ function bukaFormIuran(isian, galat) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!await formSah(f)) return;
-    const d = nilaiForm(f);
+    const raw = nilaiForm(f);
+    const periodeGabung = raw.JenisIuran === 'tambahan' ? (raw.Bulan + '-TAMBAHAN') : (raw.Bulan + '-' + raw.Minggu);
+    const d = { Tanggal: raw.Tanggal, ID_Siswa: raw.ID_Siswa, Periode: periodeGabung, Nominal: raw.Nominal, Keterangan: raw.Keterangan };
+    const targetWajib = raw.JenisIuran === 'tambahan' ? pengaturanApp.nominalIuranTambahan : pengaturanApp.kewajibanIuran;
     const sObj = siswaAktif.find(x => String(x.ID) === String(d.ID_Siswa)) || {};
     tutupModal();
     dIuran.tambahInstan(() => panggilForm('simpanIuran', token, d),
-      Object.assign({ ID: '…', NoKuitansi: '…', StatusBayar: Number(d.Nominal) >= pengaturanApp.kewajibanIuran ? 'Lunas' : 'Cicil',
+      Object.assign({ ID: '…', NoKuitansi: '…', StatusBayar: Number(d.Nominal) >= targetWajib ? 'Lunas' : 'Cicil',
         NamaSiswa: sObj.NamaSiswa || '-', Kelas: sObj.Kelas || '', NamaPencatat: pengguna.nama }, d))
       .then(() => {
-        toast('Pembayaran iuran tersimpan dan masuk ke kas.', 'sukses');
+        toast('Pembayaran tersimpan dan otomatis masuk ke kas.', 'sukses');
         sudahDimuat.transaksi = false;
         sudahDimuat.dashboard = false;
         if (dTransaksi) dTransaksi.segarkan();
       })
-      .catch(err => { if (!err.jaringan) bukaFormIuran(d, err.message); });
+      .catch(err => { if (!err.jaringan) bukaFormIuran(d, err.message, raw.JenisIuran); });
   });
-  bukaModal('Catat Iuran Siswa', f);
+  bukaModal(isTambahanAwal ? 'Catat Iuran Tambahan (Kas Kurang)' : 'Catat Kas Mingguan', f);
   if (galat) tandaiGalatServer(f, galat);
 }
 
@@ -1521,14 +1631,16 @@ function konfirmasiHapusIuran(o) {
 }
 
 async function muatRekapIuran() {
-  const per = $('rekap-iuran-periode').value || pengaturanApp.periodeAktif;
+  const bln = $('rekap-iuran-periode').value || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
+  const mgg = $('rekap-iuran-minggu').value || 'M1';
+  const per = bln + '-' + mgg;
   const tb = $('tbody-rekap-iuran');
   tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
   try {
     const r = await panggil('rekapIuranSiswa', token, per);
     dataRekapIuranTerakhir = r;
     $('rekap-iuran-ringkasan').replaceChildren(
-      el('span', {}, 'Periode: ', el('strong', {}, r.periode)),
+      el('span', {}, 'Periode: ', el('strong', {}, labelPeriode(r.periode))),
       el('span', {}, 'Lunas: ', el('strong', { class: 'teks-sukses' }, r.jmlLunas)),
       el('span', {}, 'Cicil: ', el('strong', {}, r.jmlCicil)),
       el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
@@ -1563,7 +1675,7 @@ async function bukaKuitansi(idIuran) {
         garis('Tanggal', k.Tanggal),
         garis('Nama Siswa', k.NamaSiswa + ' (' + k.NIS + ')'),
         garis('Kelas', k.Kelas),
-        garis('Periode Iuran', k.Periode),
+        garis('Periode', labelPeriode(k.Periode)),
         garis('Nominal Dibayar', rupiah(k.Nominal)),
         garis('Status Periode', k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '')),
         garis('Keterangan', k.Keterangan),
@@ -1586,7 +1698,7 @@ function cetakKuitansi(k) {
     el('table', { class: 'cetak-tabel' },
       el('tbody', {},
         el('tr', {}, el('th', {}, 'Telah Diterima Dari'), el('td', {}, k.NamaSiswa + ' (NIS: ' + k.NIS + ' · Kelas: ' + k.Kelas + ')')),
-        el('tr', {}, el('th', {}, 'Periode Iuran'), el('td', {}, k.Periode)),
+        el('tr', {}, el('th', {}, 'Periode'), el('td', {}, labelPeriode(k.Periode))),
         el('tr', {}, el('th', {}, 'Nominal Pembayaran'), el('td', {}, el('strong', {}, rupiah(k.Nominal)))),
         el('tr', {}, el('th', {}, 'Status Pembayaran'), el('td', {}, k.StatusBayar + ' (Total periode: ' + rupiah(k.TotalPeriode) + ' / ' + rupiah(k.Kewajiban) + ')')),
         el('tr', {}, el('th', {}, 'Keterangan'), el('td', {}, k.Keterangan)))),
@@ -1602,7 +1714,7 @@ function cetakRekapIuran() {
   const area = $('area-cetak');
   area.replaceChildren(
     el('div', { class: 'cetak-kepala' },
-      el('div', {}, el('h2', {}, 'Kas keuangan kelas'), el('p', {}, 'Rekap Pembayaran Iuran Siswa — Periode ' + r.periode)),
+      el('div', {}, el('h2', {}, 'Kas keuangan kelas'), el('p', {}, 'Rekap Pembayaran — ' + labelPeriode(r.periode))),
       el('div', {}, el('div', {}, 'Dicetak: ' + hariIniServer))),
     el('div', { class: 'cetak-ringkas' },
       el('span', {}, 'Lunas: ' + r.jmlLunas),
@@ -1798,17 +1910,23 @@ function cetakLaporanPdf() {
 
 function isiDefaultFilterTanggal() {
   const hari = hariIniServer || new Date().toISOString().slice(0, 10);
-  const per = pengaturanApp.periodeAktif || hari.slice(0, 7);
-  if (!$('rekap-iuran-periode').value) $('rekap-iuran-periode').value = per;
+  const bln = pengaturanApp.bulanAktif || hari.slice(0, 7);
+  const mMatch = String(pengaturanApp.periodeAktif || '').match(/-M([1-5])$/i);
+  if (!$('rekap-iuran-periode').value) $('rekap-iuran-periode').value = bln;
+  if (mMatch && !$('rekap-iuran-minggu').dataset.diubah) $('rekap-iuran-minggu').value = 'M' + mMatch[1];
   if (!$('lap-tanggal').value) $('lap-tanggal').value = hari;
-  if (!$('lap-periode').value) $('lap-periode').value = per;
+  if (!$('lap-periode').value) $('lap-periode').value = bln;
   if (!$('lap-tahun').value) $('lap-tahun').value = hari.slice(0, 4);
 }
 
 function inisialisasiKeuangan() {
   dIuran = buatDaftar('daftarIuran', renderIuran, 'iuran', 'IuranSiswa', {
     pager: 'pager-iuran',
-    saring: () => ({ periode: $('filter-iuran-periode').value, status: $('filter-iuran-status').value })
+    saring: () => {
+      const bln = $('filter-iuran-periode').value;
+      const mgg = $('filter-iuran-minggu').value;
+      return { periode: bln, minggu: mgg, status: $('filter-iuran-status').value };
+    }
   });
   dTransaksi = buatDaftar('daftarTransaksi', renderTransaksi, 'transaksi', 'TransaksiKas', {
     pager: 'pager-transaksi',
@@ -1818,8 +1936,11 @@ function inisialisasiKeuangan() {
   const cariIuran = jedaKetik(q => dIuran.cari(q));
   $('cari-iuran').addEventListener('input', e => cariIuran(e.target.value.trim()));
   $('filter-iuran-periode').addEventListener('change', () => dIuran.cari(dIuran.st.q));
+  $('filter-iuran-minggu').addEventListener('change', () => dIuran.cari(dIuran.st.q));
   $('filter-iuran-status').addEventListener('change', () => dIuran.cari(dIuran.st.q));
-  $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran());
+  $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran(null, null, 'mingguan'));
+  $('btn-tambah-iuran-tambahan').addEventListener('click', () => bukaFormIuran(null, null, 'tambahan'));
+  $('rekap-iuran-minggu').addEventListener('change', () => { $('rekap-iuran-minggu').dataset.diubah = '1'; });
 
   const bukaTabIuran = tab => {
     const riw = tab === 'riwayat';
@@ -2072,6 +2193,8 @@ function renderBackup(st, dariLokal) {
 function isiFormPengaturan() {
   $('set-saldo-awal').value = pengaturanApp.saldoAwal;
   $('set-kewajiban-iuran').value = pengaturanApp.kewajibanIuran;
+  $('set-batas-saldo').value = pengaturanApp.batasSaldoMin;
+  $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
 }
 
 function renderPengguna(st, dariLokal) {

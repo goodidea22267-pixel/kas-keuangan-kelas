@@ -1,0 +1,393 @@
+<script>
+// ===== BLOK: MASTER_DATA =====
+let dSiswa = null, dKategori = null, dAudit = null, dBackup = null, dPengguna = null;
+
+function renderSiswa(st, dariLokal) {
+  $('status-siswa').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' siswa';
+  const tb = $('tbody-siswa');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa.')));
+    return;
+  }
+  const admin = pengguna && pengguna.role === 'Admin';
+  tb.replaceChildren(...st.data.map(o => {
+    const aksi = [];
+    if (admin) {
+      aksi.push(el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormSiswa(o) }, 'Ubah'));
+      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusSiswa(o) }, 'Hapus'));
+    } else {
+      aksi.push(el('span', { class: 'redup kecil' }, '-'));
+    }
+    return el('tr', { class: o._baru ? 'baris-baru' : '' },
+      el('td', { 'data-label': 'NIS' }, o.NIS),
+      el('td', { 'data-label': 'Nama Siswa' }, o.NamaSiswa),
+      el('td', { 'data-label': 'Kelas' }, o.Kelas),
+      el('td', { 'data-label': 'No HP' }, o.NoHP || '-'),
+      el('td', { 'data-label': 'Akun Login' }, o.UsernameAkun || '-'),
+      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
+      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  }));
+}
+
+function bukaFormSiswa(o, isian, galat) {
+  const v = isian || o || {};
+  const akunOpsi = (master.akunSiswa || []);
+  const selAkun = el('select', { class: 'input', name: 'ID_Pengguna' },
+    el('option', { value: '' }, '-- Tidak Ditautkan --'),
+    akunOpsi.map(u => el('option', { value: u.ID }, u.Username + ' (' + u.NamaLengkap + ')')));
+  if (v.ID_Pengguna) selAkun.value = v.ID_Pengguna;
+
+  const selStatus = el('select', { class: 'input', name: 'Status', required: '' },
+    el('option', { value: 'Aktif' }, 'Aktif'),
+    el('option', { value: 'Nonaktif' }, 'Nonaktif'));
+  selStatus.value = v.Status || 'Aktif';
+
+  const f = el('form', {},
+    medan('NIS', el('input', { class: 'input', name: 'NIS', value: v.NIS || '', required: '', maxlength: '30', 'data-unik': 'SISWA.NIS' })),
+    medan('Nama Siswa', el('input', { class: 'input', name: 'NamaSiswa', value: v.NamaSiswa || '', required: '', maxlength: '120' })),
+    medan('Kelas', el('input', { class: 'input', name: 'Kelas', value: v.Kelas || '', required: '', maxlength: '50' })),
+    medan('No HP', el('input', { class: 'input', name: 'NoHP', type: 'tel', value: v.NoHP || '', 'data-pola': 'hp' })),
+    medan('Tautkan Akun Login Siswa', selAkun, 'Buat akun ber-peran Siswa di Kelola Pengguna agar bisa ditautkan.'),
+    medan('Status', selStatus),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Simpan')));
+  pasangValidasi(f, o && o.ID);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah(f)) return;
+    const d = nilaiForm(f);
+    const akunObj = akunOpsi.find(x => String(x.ID) === String(d.ID_Pengguna));
+    const tampilObj = Object.assign({}, d, { UsernameAkun: akunObj ? akunObj.Username : '' });
+    tutupModal();
+    const ulang = err => { if (!err.jaringan) bukaFormSiswa(o, d, err.message); };
+    const sinkronMaster = res => {
+      if (!master.siswa) master.siswa = [];
+      const idx = master.siswa.findIndex(x => String(x.ID) === String(res.ID));
+      const item = { ID: res.ID, NIS: res.NIS, NamaSiswa: res.NamaSiswa, Kelas: res.Kelas, Status: res.Status };
+      if (idx >= 0) master.siswa[idx] = item; else master.siswa.push(item);
+      sudahDimuat.dashboard = false;
+    };
+    if (o) {
+      dSiswa.ubahInstan(o, tampilObj, b => panggilForm('simpanSiswa', token, Object.assign({}, d, { ID: b.ID })))
+        .then(res => { sinkronMaster(res); toast('Data siswa diperbarui.', 'sukses'); }).catch(ulang);
+    } else {
+      dSiswa.tambahInstan(() => panggilForm('simpanSiswa', token, d), Object.assign({ ID: '…' }, tampilObj))
+        .then(res => { sinkronMaster(res); toast('Siswa berhasil ditambahkan.', 'sukses'); }).catch(ulang);
+    }
+  });
+  bukaModal(o ? 'Ubah Data Siswa' : 'Tambah Siswa', f);
+  if (galat) tandaiGalatServer(f, galat);
+}
+
+function konfirmasiHapusSiswa(o) {
+  konfirmasiHapus('Hapus siswa ' + o.NamaSiswa + ' (NIS ' + o.NIS + ')? Siswa yang sudah memiliki riwayat iuran tidak dapat dihapus.', () => {
+    dSiswa.hapusInstan(o, b => panggil('hapusSiswa', token, b.ID))
+      .then(() => {
+        master.siswa = (master.siswa || []).filter(x => String(x.ID) !== String(o.ID));
+        toast('Data siswa dihapus.', 'sukses');
+      }).catch(() => {});
+  });
+}
+
+function renderKategori(st, dariLokal) {
+  $('status-kategori').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' kategori';
+  const tb = $('tbody-kategori');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada kategori kas.')));
+    return;
+  }
+  const admin = pengguna && pengguna.role === 'Admin';
+  tb.replaceChildren(...st.data.map(o => {
+    const bawaan = String(o.NamaKategori).toLowerCase() === String(master.namaKategoriIuran || '').toLowerCase();
+    const aksi = [];
+    if (admin && !bawaan) {
+      aksi.push(el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormKategori(o) }, 'Ubah'));
+      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusKategori(o) }, 'Hapus'));
+    } else {
+      aksi.push(el('span', { class: 'redup kecil' }, bawaan ? 'Bawaan sistem' : '-'));
+    }
+    return el('tr', { class: o._baru ? 'baris-baru' : '' },
+      el('td', { 'data-label': 'Nama Kategori' }, o.NamaKategori),
+      el('td', { 'data-label': 'Jenis' }, badgeStatus(o.Jenis)),
+      el('td', { 'data-label': 'Keterangan' }, o.Keterangan || '-'),
+      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
+      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  }));
+}
+
+function bukaFormKategori(o, isian, galat) {
+  const v = isian || o || {};
+  const selJenis = el('select', { class: 'input', name: 'Jenis', required: '' },
+    el('option', { value: 'Pengeluaran' }, 'Pengeluaran'),
+    el('option', { value: 'Pemasukan' }, 'Pemasukan'));
+  selJenis.value = v.Jenis || 'Pengeluaran';
+
+  const selStatus = el('select', { class: 'input', name: 'Status', required: '' },
+    el('option', { value: 'Aktif' }, 'Aktif'),
+    el('option', { value: 'Nonaktif' }, 'Nonaktif'));
+  selStatus.value = v.Status || 'Aktif';
+
+  const f = el('form', {},
+    medan('Nama Kategori', el('input', { class: 'input', name: 'NamaKategori', value: v.NamaKategori || '', required: '', maxlength: '100', 'data-unik': 'KATEGORI.NamaKategori' })),
+    medan('Jenis', selJenis),
+    medan('Keterangan', el('textarea', { class: 'input', name: 'Keterangan', maxlength: '500' }, v.Keterangan || '')),
+    medan('Status', selStatus),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Simpan')));
+  pasangValidasi(f, o && o.ID);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah(f)) return;
+    const d = nilaiForm(f);
+    tutupModal();
+    const ulang = err => { if (!err.jaringan) bukaFormKategori(o, d, err.message); };
+    const sinkron = res => {
+      if (!master.kategori) master.kategori = [];
+      const idx = master.kategori.findIndex(x => String(x.ID) === String(res.ID));
+      const item = { ID: res.ID, NamaKategori: res.NamaKategori, Jenis: res.Jenis, Status: res.Status };
+      if (idx >= 0) master.kategori[idx] = item; else master.kategori.push(item);
+    };
+    if (o) {
+      dKategori.ubahInstan(o, d, b => panggilForm('simpanKategori', token, Object.assign({}, d, { ID: b.ID })))
+        .then(res => { sinkron(res); toast('Kategori diperbarui.', 'sukses'); }).catch(ulang);
+    } else {
+      dKategori.tambahInstan(() => panggilForm('simpanKategori', token, d), Object.assign({ ID: '…' }, d))
+        .then(res => { sinkron(res); toast('Kategori ditambahkan.', 'sukses'); }).catch(ulang);
+    }
+  });
+  bukaModal(o ? 'Ubah Kategori' : 'Tambah Kategori', f);
+  if (galat) tandaiGalatServer(f, galat);
+}
+
+function konfirmasiHapusKategori(o) {
+  konfirmasiHapus('Hapus kategori "' + o.NamaKategori + '"? Kategori yang sudah dipakai transaksi tidak dapat dihapus.', () => {
+    dKategori.hapusInstan(o, b => panggil('hapusKategori', token, b.ID))
+      .then(() => {
+        master.kategori = (master.kategori || []).filter(x => String(x.ID) !== String(o.ID));
+        toast('Kategori dihapus.', 'sukses');
+      }).catch(() => {});
+  });
+}
+// ===== AKHIR BLOK: MASTER_DATA =====
+
+// ===== BLOK: AUDIT_BACKUP_PENGGUNA =====
+function renderAudit(st, dariLokal) {
+  $('status-audit').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' catatan';
+  const tb = $('tbody-audit');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Belum ada catatan audit.')));
+    return;
+  }
+  tb.replaceChildren(...st.data.map(o => el('tr', {},
+    el('td', { 'data-label': 'Waktu' }, o.Waktu),
+    el('td', { 'data-label': 'Pengguna' }, o.NamaPengguna),
+    el('td', { 'data-label': 'Peran' }, el('span', { class: 'badge' }, o.Peran)),
+    el('td', { 'data-label': 'Aksi' }, badgeStatus(o.Aksi)),
+    el('td', { 'data-label': 'Bagian' }, o.Sheet),
+    el('td', { 'data-label': 'Rincian' }, o.Rincian))));
+}
+
+function renderBackup(st, dariLokal) {
+  $('status-backup').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' backup';
+  const tb = $('tbody-backup');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada riwayat backup.')));
+    return;
+  }
+  tb.replaceChildren(...st.data.map(o => el('tr', {},
+    el('td', { 'data-label': 'Waktu' }, o.Waktu),
+    el('td', { 'data-label': 'Nama File' }, o.NamaFile),
+    el('td', { 'data-label': 'Jenis' }, el('span', { class: 'badge' }, o.Jenis)),
+    el('td', { 'data-label': 'Oleh' }, o.NamaPengguna),
+    el('td', { 'data-label': 'Tautan' }, o.LinkDrive
+      ? el('a', { href: o.LinkDrive, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'Buka Drive')
+      : el('span', { class: 'redup' }, '-')))));
+}
+
+function isiFormPengaturan() {
+  $('set-saldo-awal').value = pengaturanApp.saldoAwal;
+  $('set-kewajiban-iuran').value = pengaturanApp.kewajibanIuran;
+}
+
+function renderPengguna(st, dariLokal) {
+  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' akun';
+  const tb = $('tbody-pengguna');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada akun pengguna.')));
+    return;
+  }
+  tb.replaceChildren(...st.data.map(o => {
+    const aktif = String(o.Status || 'Aktif') === 'Aktif';
+    const aksi = [
+      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormPengguna(o) }, 'Ubah'),
+      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaResetPassword(o) }, 'Reset PW'),
+      el('button', { type: 'button', class: 'tombol kecil ' + (aktif ? 'tombol-bahaya-teks' : ''),
+        onclick: () => ubahStatusAkun(o, aktif ? 'Nonaktif' : 'Aktif') }, aktif ? 'Nonaktifkan' : 'Aktifkan')
+    ];
+    return el('tr', { class: o._baru ? 'baris-baru' : '' },
+      el('td', { 'data-label': 'Username' }, o.Username),
+      el('td', { 'data-label': 'Nama Lengkap' }, o.NamaLengkap),
+      el('td', { 'data-label': 'Peran' }, el('span', { class: 'badge' }, o.Role)),
+      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
+      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  }));
+}
+
+function bukaFormPengguna(o, isian, galat) {
+  const v = isian || o || {};
+  const selRole = el('select', { class: 'input', name: 'Role', required: '' },
+    ['Admin', 'Guru', 'Bendahara', 'Siswa'].map(r => el('option', { value: r }, r)));
+  selRole.value = v.Role || 'Siswa';
+
+  const selStatus = el('select', { class: 'input', name: 'Status', required: '' },
+    el('option', { value: 'Aktif' }, 'Aktif'),
+    el('option', { value: 'Nonaktif' }, 'Nonaktif'));
+  selStatus.value = v.Status || 'Aktif';
+
+  const pBaru = !o ? buatInputPassword('Password', true) : null;
+  const pUlang = !o ? buatInputPassword('UlangiPassword', true) : null;
+
+  const bagian = [
+    medan('Username', el('input', { class: 'input', name: 'Username', value: v.Username || '', required: '', maxlength: '30', 'data-unik': 'PENGGUNA.Username' }),
+      'Huruf kecil, angka, titik, atau garis (3–30 karakter).'),
+    medan('Nama Lengkap', el('input', { class: 'input', name: 'NamaLengkap', value: v.NamaLengkap || '', required: '', maxlength: '120' })),
+    medan('Peran', selRole),
+    medan('Status', selStatus)
+  ];
+  if (!o) {
+    bagian.push(el('div', { class: 'medan' }, el('label', {}, 'Password Awal *'), pBaru.bungkus, el('div', { class: 'petunjuk' }, 'Minimal 8 karakter, memuat huruf dan angka.')));
+    bagian.push(el('div', { class: 'medan' }, el('label', {}, 'Ulangi Password *'), pUlang.bungkus));
+  }
+  bagian.push(el('div', { class: 'aksi-modal' },
+    el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+    el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Simpan')));
+
+  const f = el('form', {}, bagian);
+  pasangValidasi(f, o && o.ID);
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah(f)) return;
+    const d = nilaiForm(f);
+    if (!o) {
+      if (!pBaru.input.value || pBaru.input.value.length < 8) { toast('Password minimal 8 karakter (huruf dan angka).', 'error'); return; }
+      if (pBaru.input.value !== pUlang.input.value) { toast('Ulangi password tidak sama.', 'error'); return; }
+      d.Password = pBaru.input.value;
+    }
+    delete d.UlangiPassword;
+    tutupModal();
+    const ulang = err => { if (!err.jaringan) bukaFormPengguna(o, Object.assign({}, d, { Password: '' }), err.message); };
+    const sinkronAkunSiswa = res => {
+      if (!master.akunSiswa) master.akunSiswa = [];
+      master.akunSiswa = master.akunSiswa.filter(x => String(x.ID) !== String(res.ID));
+      if (res.Role === 'Siswa' && res.Status === 'Aktif') master.akunSiswa.push(res);
+    };
+    if (o) {
+      dPengguna.ubahInstan(o, { Username: d.Username, NamaLengkap: d.NamaLengkap, Role: d.Role, Status: d.Status },
+        b => panggilForm('simpanPengguna', token, Object.assign({}, d, { ID: b.ID })))
+        .then(res => { sinkronAkunSiswa(res); toast('Akun diperbarui.', 'sukses'); }).catch(ulang);
+    } else {
+      dPengguna.tambahInstan(() => panggilForm('simpanPengguna', token, d),
+        { ID: '…', Username: d.Username, NamaLengkap: d.NamaLengkap, Role: d.Role, Status: d.Status })
+        .then(res => { sinkronAkunSiswa(res); toast('Akun baru berhasil dibuat.', 'sukses'); }).catch(ulang);
+    }
+  });
+  bukaModal(o ? 'Ubah Akun Pengguna' : 'Tambah Akun Pengguna', f);
+  if (galat) tandaiGalatServer(f, galat);
+}
+
+function bukaResetPassword(o) {
+  const pBaru = buatInputPassword('baru', true);
+  const pUlang = buatInputPassword('ulang', true);
+  const f = el('form', {},
+    el('p', { class: 'redup' }, 'Atur password baru untuk akun ' + o.Username + ' (' + o.NamaLengkap + ').'),
+    el('div', { class: 'medan' }, el('label', {}, 'Password Baru *'), pBaru.bungkus, el('div', { class: 'petunjuk' }, 'Minimal 8 karakter, memuat huruf dan angka.')),
+    el('div', { class: 'medan' }, el('label', {}, 'Ulangi Password Baru *'), pUlang.bungkus),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Reset Password')));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (pBaru.input.value !== pUlang.input.value) { toast('Konfirmasi password tidak sama.', 'error'); return; }
+    const btn = f.querySelector('[type=submit]');
+    const ok = await denganLoading(btn, 'Menyimpan…', () => panggil('resetPasswordPengguna', token, o.ID, pBaru.input.value));
+    if (ok) { tutupModal(); toast('Password akun ' + o.Username + ' berhasil direset.', 'sukses'); }
+  });
+  bukaModal('Reset Password', f);
+}
+
+function ubahStatusAkun(o, stBaru) {
+  dPengguna.ubahInstan(o, { Status: stBaru }, b => panggil('ubahStatusPengguna', token, b.ID, stBaru))
+    .then(() => toast('Status akun diubah menjadi ' + stBaru + '.', 'sukses')).catch(() => {});
+}
+
+const MENU = {
+  dashboard: { selaluSegar: true, muat: () => muatCepat('dashboard', () => panggil('ringkasanDashboard', token), renderDashboard) },
+  iuran: { muat: () => dIuran.muat() },
+  transaksi: { muat: () => dTransaksi.muat() },
+  laporan: { muat: () => muatLaporanKas() },
+  siswa: { muat: () => dSiswa.muat() },
+  kategori: { muat: () => dKategori.muat() },
+  audit: { muat: () => dAudit.muat() },
+  backup: { muat: () => { isiFormPengaturan(); return dBackup.muat(); } },
+  pengguna: { muat: () => dPengguna.muat() }
+};
+
+function inisialisasiMaster() {
+  dSiswa = buatDaftar('daftarSiswa', renderSiswa, 'siswa', 'Siswa', {
+    pager: 'pager-siswa', saring: () => ({ status: $('filter-siswa-status').value })
+  });
+  dKategori = buatDaftar('daftarKategori', renderKategori, 'kategori', 'KategoriKas', {
+    pager: 'pager-kategori', saring: () => ({ jenis: $('filter-kategori-jenis').value })
+  });
+  dAudit = buatDaftar('daftarAuditLog', renderAudit, 'audit', 'AuditLog', {
+    pager: 'pager-audit', saring: () => ({ aksi: $('filter-audit-aksi').value, sheet: $('filter-audit-sheet').value })
+  });
+  dBackup = buatDaftar('daftarBackup', renderBackup, 'backup', 'RiwayatBackup', { pager: 'pager-backup' });
+  dPengguna = buatDaftar('daftarPengguna', renderPengguna, 'pengguna', null, { pager: 'pager-pengguna' });
+
+  const cariSiswa = jedaKetik(q => dSiswa.cari(q));
+  $('cari-siswa').addEventListener('input', e => cariSiswa(e.target.value.trim()));
+  $('filter-siswa-status').addEventListener('change', () => dSiswa.cari(dSiswa.st.q));
+  $('btn-tambah-siswa').addEventListener('click', () => bukaFormSiswa());
+
+  const cariKat = jedaKetik(q => dKategori.cari(q));
+  $('cari-kategori').addEventListener('input', e => cariKat(e.target.value.trim()));
+  $('filter-kategori-jenis').addEventListener('change', () => dKategori.cari(dKategori.st.q));
+  $('btn-tambah-kategori').addEventListener('click', () => bukaFormKategori());
+
+  const cariAudit = jedaKetik(q => dAudit.cari(q));
+  $('cari-audit').addEventListener('input', e => cariAudit(e.target.value.trim()));
+  $('filter-audit-aksi').addEventListener('change', () => dAudit.cari(dAudit.st.q));
+  $('filter-audit-sheet').addEventListener('change', () => dAudit.cari(dAudit.st.q));
+
+  const cariPengguna = jedaKetik(q => dPengguna.cari(q));
+  $('cari-pengguna').addEventListener('input', e => cariPengguna(e.target.value.trim()));
+  $('btn-tambah-pengguna').addEventListener('click', () => bukaFormPengguna());
+
+  pasangValidasi($('form-pengaturan'), '');
+  $('form-pengaturan').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah($('form-pengaturan'))) return;
+    const d = nilaiForm($('form-pengaturan'));
+    const res = await denganLoading($('btn-simpan-pengaturan'), 'Menyimpan…', () => panggil('simpanPengaturan', token, d));
+    if (res) {
+      pengaturanApp = res;
+      sudahDimuat.dashboard = false;
+      sudahDimuat.transaksi = false;
+      sudahDimuat.iuran = false;
+      toast('Pengaturan disimpan, saldo & status iuran diperbarui otomatis.', 'sukses');
+    }
+  });
+
+  $('btn-backup-manual').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-backup-manual'), 'Membuat backup…', () => panggil('buatBackupManual', token));
+    if (res) {
+      toast('Backup spreadsheet berhasil disimpan ke Google Drive.', 'sukses');
+      dBackup.muat();
+    }
+  });
+}
+// ===== AKHIR BLOK: AUDIT_BACKUP_PENGGUNA =====
+</script>

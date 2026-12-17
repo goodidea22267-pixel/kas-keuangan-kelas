@@ -1,0 +1,505 @@
+<script>
+// ===== BLOK: DASHBOARD =====
+let grafikKasObj = null;
+let dataRekapIuranTerakhir = null;
+let dataLaporanTerakhir = null;
+
+function renderDashboard(r, dariLokal) {
+  if (!r) return;
+  $('dash-periode').textContent = 'Periode aktif: ' + (r.bulanIni || '-') + ' · Kewajiban iuran: ' + rupiah(r.kewajibanIuran) + '/bulan';
+  $('dash-tanda-segar').textContent = dariLokal ? 'Memperbarui…' : '';
+  $('stat-saldo').textContent = rupiah(r.saldoSaatIni);
+  $('stat-saldo-ket').textContent = 'Saldo awal ' + rupiah(r.saldoAwal);
+  $('stat-masuk-bulan').textContent = rupiah(r.masukBulan);
+  $('stat-masuk-total').textContent = 'Total semua: ' + rupiah(r.totalMasuk);
+  $('stat-keluar-bulan').textContent = rupiah(r.keluarBulan);
+  $('stat-keluar-total').textContent = 'Total semua: ' + rupiah(r.totalKeluar);
+  $('stat-iuran-bulan').textContent = r.jmlLunas + ' / ' + r.totalSiswa + ' Lunas';
+  $('stat-iuran-ket').textContent = r.jmlBelumLunas + ' siswa belum lunas';
+
+  const kartuSiswa = $('kartu-status-siswa');
+  const kartuBelum = $('kartu-belum-lunas');
+  if (pengguna && pengguna.role === 'Siswa' && r.statusPribadi) {
+    kartuBelum.classList.add('disembunyikan');
+    kartuSiswa.classList.remove('disembunyikan');
+    const sp = r.statusPribadi;
+    if (sp.tertaut) {
+      kartuSiswa.replaceChildren(
+        el('div', { class: 'kepala-kartu' },
+          el('div', {}, el('h3', {}, 'Status Iuran Saya (' + sp.periode + ')'),
+            el('p', { class: 'redup kecil' }, sp.NamaSiswa + ' · NIS ' + sp.NIS + ' · ' + sp.Kelas)),
+          badgeStatus(sp.status)),
+        el('div', { class: 'ringkas-baris' },
+          el('span', {}, 'Kewajiban: ', el('strong', {}, rupiah(sp.kewajiban))),
+          el('span', {}, 'Sudah Dibayar: ', el('strong', { class: 'teks-sukses' }, rupiah(sp.dibayar))),
+          el('span', {}, 'Kekurangan: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang)))));
+    } else {
+      kartuSiswa.replaceChildren(
+        el('h3', {}, 'Status Iuran Saya'),
+        el('p', { class: 'redup' }, 'Akun login Anda belum ditautkan ke Data Siswa. Hubungi Admin agar status iuran pribadi Anda tampil di sini.'));
+    }
+  } else {
+    kartuSiswa.classList.add('disembunyikan');
+    kartuBelum.classList.remove('disembunyikan');
+    const tb = $('tbody-belum-lunas');
+    if (!r.belumLunas || !r.belumLunas.length) {
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Semua siswa aktif sudah lunas bulan ini.')));
+    } else {
+      tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
+        el('td', { 'data-label': 'Siswa' }, x.NamaSiswa),
+        el('td', { 'data-label': 'Kelas' }, x.Kelas),
+        el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+        el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+    }
+  }
+
+  if (r.grafik) gambarGrafikKas(r.grafik);
+}
+
+async function gambarGrafikKas(g) {
+  $('grafik-status').textContent = 'Memuat grafik…';
+  try {
+    await muatChart();
+    $('grafik-status').textContent = '';
+    const ctx = $('grafik-kas').getContext('2d');
+    if (grafikKasObj) grafikKasObj.destroy();
+    grafikKasObj = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: g.label,
+        datasets: [
+          { label: 'Pemasukan', data: g.masuk, backgroundColor: '#1E7A4C', borderRadius: 4 },
+          { label: 'Pengeluaran', data: g.keluar, backgroundColor: '#B42318', borderRadius: 4 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  } catch (e) {
+    $('grafik-status').textContent = 'Grafik tidak dapat dimuat.';
+  }
+}
+// ===== AKHIR BLOK: DASHBOARD =====
+
+// ===== BLOK: IURAN_SISWA =====
+let dIuran = null;
+let dTransaksi = null;
+
+function renderIuran(st, dariLokal) {
+  $('status-iuran').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' pembayaran';
+  const tb = $('tbody-iuran');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data pembayaran iuran.')));
+    return;
+  }
+  const bolehHapus = pengguna && pengguna.role === 'Admin';
+  tb.replaceChildren(...st.data.map(o => {
+    const aksi = [el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaKuitansi(o.ID) }, 'Kuitansi')];
+    if (bolehHapus) aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusIuran(o) }, 'Hapus'));
+    return el('tr', { class: o._baru ? 'baris-baru' : '' },
+      el('td', { 'data-label': 'No Kuitansi' }, o.NoKuitansi || '…'),
+      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
+      el('td', { 'data-label': 'Siswa' }, o.NamaSiswa + (o.Kelas ? ' (' + o.Kelas + ')' : '')),
+      el('td', { 'data-label': 'Periode' }, o.Periode),
+      el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(o.Nominal)),
+      el('td', { 'data-label': 'Status' }, badgeStatus(o.StatusBayar)),
+      el('td', { 'data-label': 'Pencatat' }, o.NamaPencatat || '-'),
+      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  }));
+}
+
+function bukaFormIuran(isian, galat) {
+  const v = isian || {};
+  const siswaAktif = (master.siswa || []).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+  const selSiswa = el('select', { class: 'input', name: 'ID_Siswa', required: '' },
+    el('option', { value: '' }, '-- Pilih Siswa --'),
+    siswaAktif.map(s => el('option', { value: s.ID }, s.NamaSiswa + ' (' + s.NIS + ' · ' + s.Kelas + ')')));
+  if (v.ID_Siswa) selSiswa.value = v.ID_Siswa;
+
+  const f = el('form', {},
+    medan('Siswa', selSiswa),
+    medan('Periode (Bulan)', el('input', { class: 'input', name: 'Periode', type: 'month', value: v.Periode || pengaturanApp.periodeAktif || hariIniServer.slice(0, 7), required: '' })),
+    medan('Tanggal Bayar', el('input', { class: 'input', name: 'Tanggal', type: 'date', value: v.Tanggal || hariIniServer, max: hariIniServer, required: '' })),
+    medan('Nominal (Rp)', el('input', { class: 'input', name: 'Nominal', type: 'number', min: '1', step: '1', value: v.Nominal || pengaturanApp.kewajibanIuran || 20000, required: '' }),
+      'Kewajiban per bulan: ' + rupiah(pengaturanApp.kewajibanIuran)),
+    medan('Keterangan', el('textarea', { class: 'input', name: 'Keterangan', maxlength: '500' }, v.Keterangan || '')),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Simpan Pembayaran')));
+  pasangValidasi(f, '');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah(f)) return;
+    const d = nilaiForm(f);
+    const sObj = siswaAktif.find(x => String(x.ID) === String(d.ID_Siswa)) || {};
+    tutupModal();
+    dIuran.tambahInstan(() => panggilForm('simpanIuran', token, d),
+      Object.assign({ ID: '…', NoKuitansi: '…', StatusBayar: Number(d.Nominal) >= pengaturanApp.kewajibanIuran ? 'Lunas' : 'Cicil',
+        NamaSiswa: sObj.NamaSiswa || '-', Kelas: sObj.Kelas || '', NamaPencatat: pengguna.nama }, d))
+      .then(() => {
+        toast('Pembayaran iuran tersimpan dan masuk ke kas.', 'sukses');
+        sudahDimuat.transaksi = false;
+        sudahDimuat.dashboard = false;
+        if (dTransaksi) dTransaksi.segarkan();
+      })
+      .catch(err => { if (!err.jaringan) bukaFormIuran(d, err.message); });
+  });
+  bukaModal('Catat Iuran Siswa', f);
+  if (galat) tandaiGalatServer(f, galat);
+}
+
+function konfirmasiHapusIuran(o) {
+  konfirmasiHapus('Hapus pembayaran ' + o.NoKuitansi + ' (' + o.NamaSiswa + ', ' + rupiah(o.Nominal) + ')? Transaksi pemasukan terkait di Kas juga akan dihapus dan saldo dihitung ulang otomatis.', () => {
+    dIuran.hapusInstan(o, b => panggil('hapusIuran', token, b.ID))
+      .then(() => {
+        toast('Iuran dan transaksi terkait berhasil dihapus.', 'sukses');
+        sudahDimuat.transaksi = false;
+        sudahDimuat.dashboard = false;
+        if (dTransaksi) dTransaksi.segarkan();
+      }).catch(() => {});
+  });
+}
+
+async function muatRekapIuran() {
+  const per = $('rekap-iuran-periode').value || pengaturanApp.periodeAktif;
+  const tb = $('tbody-rekap-iuran');
+  tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
+  try {
+    const r = await panggil('rekapIuranSiswa', token, per);
+    dataRekapIuranTerakhir = r;
+    $('rekap-iuran-ringkasan').replaceChildren(
+      el('span', {}, 'Periode: ', el('strong', {}, r.periode)),
+      el('span', {}, 'Lunas: ', el('strong', { class: 'teks-sukses' }, r.jmlLunas)),
+      el('span', {}, 'Cicil: ', el('strong', {}, r.jmlCicil)),
+      el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
+      el('span', {}, 'Terkumpul: ', el('strong', {}, rupiah(r.totalTerkumpul) + ' / ' + rupiah(r.totalTarget))));
+    if (!r.baris.length) {
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa aktif.')));
+      return;
+    }
+    tb.replaceChildren(...r.baris.map(x => el('tr', {},
+      el('td', { 'data-label': 'NIS' }, x.NIS),
+      el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
+      el('td', { 'data-label': 'Kelas' }, x.Kelas),
+      el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
+      el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
+      el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+      el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+  } catch (e) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
+  }
+}
+
+async function bukaKuitansi(idIuran) {
+  bukaModal('Kuitansi Pembayaran', el('p', { class: 'memuat' }, 'Memuat kuitansi…'));
+  try {
+    const k = await panggil('detailKuitansi', token, idIuran);
+    const garis = (lbl, val) => el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, lbl), el('strong', {}, val));
+    const isi = el('div', {},
+      el('div', { class: 'kuitansi-kotak' },
+        el('p', { class: 'teks-tebal' }, k.judulAplikasi),
+        el('p', { class: 'redup kecil' }, 'Kuitansi Resmi Pembayaran Iuran Kas Kelas'),
+        garis('No. Kuitansi', k.NoKuitansi),
+        garis('Tanggal', k.Tanggal),
+        garis('Nama Siswa', k.NamaSiswa + ' (' + k.NIS + ')'),
+        garis('Kelas', k.Kelas),
+        garis('Periode Iuran', k.Periode),
+        garis('Nominal Dibayar', rupiah(k.Nominal)),
+        garis('Status Periode', k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '')),
+        garis('Keterangan', k.Keterangan),
+        garis('Diterima Oleh', k.NamaPencatat)),
+      el('div', { class: 'aksi-modal' },
+        el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup'),
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => cetakKuitansi(k) }, 'Cetak / Simpan PDF')));
+    bukaModal('Kuitansi Pembayaran', isi);
+  } catch (e) {
+    tutupModal();
+  }
+}
+
+function cetakKuitansi(k) {
+  const area = $('area-cetak');
+  area.replaceChildren(
+    el('div', { class: 'cetak-kepala' },
+      el('div', {}, el('h2', {}, k.judulAplikasi), el('p', {}, 'KUITANSI PEMBAYARAN IURAN KAS')),
+      el('div', {}, el('strong', {}, k.NoKuitansi), el('div', {}, 'Tanggal: ' + k.Tanggal))),
+    el('table', { class: 'cetak-tabel' },
+      el('tbody', {},
+        el('tr', {}, el('th', {}, 'Telah Diterima Dari'), el('td', {}, k.NamaSiswa + ' (NIS: ' + k.NIS + ' · Kelas: ' + k.Kelas + ')')),
+        el('tr', {}, el('th', {}, 'Periode Iuran'), el('td', {}, k.Periode)),
+        el('tr', {}, el('th', {}, 'Nominal Pembayaran'), el('td', {}, el('strong', {}, rupiah(k.Nominal)))),
+        el('tr', {}, el('th', {}, 'Status Pembayaran'), el('td', {}, k.StatusBayar + ' (Total periode: ' + rupiah(k.TotalPeriode) + ' / ' + rupiah(k.Kewajiban) + ')')),
+        el('tr', {}, el('th', {}, 'Keterangan'), el('td', {}, k.Keterangan)))),
+    el('div', { class: 'cetak-ttd' },
+      el('div', {}, el('p', {}, 'Penyetor / Siswa'), el('br'), el('br'), el('p', {}, '(' + k.NamaSiswa + ')')),
+      el('div', {}, el('p', {}, 'Penerima / Bendahara'), el('br'), el('br'), el('p', {}, '(' + k.NamaPencatat + ')'))));
+  window.print();
+}
+
+function cetakRekapIuran() {
+  if (!dataRekapIuranTerakhir) { toast('Tampilkan rekap terlebih dahulu.', 'error'); return; }
+  const r = dataRekapIuranTerakhir;
+  const area = $('area-cetak');
+  area.replaceChildren(
+    el('div', { class: 'cetak-kepala' },
+      el('div', {}, el('h2', {}, 'Kas keuangan kelas'), el('p', {}, 'Rekap Pembayaran Iuran Siswa — Periode ' + r.periode)),
+      el('div', {}, el('div', {}, 'Dicetak: ' + hariIniServer))),
+    el('div', { class: 'cetak-ringkas' },
+      el('span', {}, 'Lunas: ' + r.jmlLunas),
+      el('span', {}, 'Cicil: ' + r.jmlCicil),
+      el('span', {}, 'Belum Bayar: ' + r.jmlBelum),
+      el('span', {}, 'Terkumpul: ' + rupiah(r.totalTerkumpul))),
+    el('table', { class: 'cetak-tabel' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'NIS'), el('th', {}, 'Nama Siswa'), el('th', {}, 'Kelas'), el('th', {}, 'Kewajiban'), el('th', {}, 'Dibayar'), el('th', {}, 'Kurang'), el('th', {}, 'Status'))),
+      el('tbody', {}, r.baris.map(x => el('tr', {},
+        el('td', {}, x.NIS), el('td', {}, x.NamaSiswa), el('td', {}, x.Kelas),
+        el('td', { class: 'rata-kanan' }, rupiah(x.Kewajiban)), el('td', { class: 'rata-kanan' }, rupiah(x.Dibayar)),
+        el('td', { class: 'rata-kanan' }, rupiah(x.Kurang)), el('td', {}, x.Status))))));
+  window.print();
+}
+// ===== AKHIR BLOK: IURAN_SISWA =====
+
+// ===== BLOK: TRANSAKSI_KAS =====
+function renderTransaksi(st, dariLokal) {
+  $('status-transaksi').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' transaksi';
+  const tb = $('tbody-transaksi');
+  if (!st.data.length) {
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '9', class: 'kosong' }, 'Belum ada data transaksi kas.')));
+    return;
+  }
+  const bolehHapus = pengguna && pengguna.role === 'Admin';
+  tb.replaceChildren(...st.data.map(o => {
+    const aksi = [];
+    if (o.ReferensiID) {
+      aksi.push(el('span', { class: 'redup kecil' }, 'Dari Iuran'));
+    } else if (bolehHapus) {
+      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusTransaksi(o) }, 'Hapus'));
+    } else {
+      aksi.push(el('span', { class: 'redup kecil' }, '-'));
+    }
+    return el('tr', { class: o._baru ? 'baris-baru' : '' },
+      el('td', { 'data-label': 'Kode' }, o.KodeTransaksi || '…'),
+      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
+      el('td', { 'data-label': 'Jenis' }, badgeStatus(o.Jenis)),
+      el('td', { 'data-label': 'Kategori' }, o.NamaKategori || '-'),
+      el('td', { 'data-label': 'Keterangan' }, o.Keterangan),
+      el('td', { 'data-label': 'Nominal', class: 'rata-kanan ' + (o.Jenis === 'Pemasukan' ? 'teks-sukses' : 'teks-bahaya') }, rupiah(o.Nominal)),
+      el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(o.SaldoSetelah)),
+      el('td', { 'data-label': 'Nota' }, elGambar(o.BuktiNota, 200, o._pratinjau)),
+      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  }));
+}
+
+function bukaFormTransaksi(isian, galat) {
+  const v = isian || {};
+  const katAktif = (master.kategori || []).filter(k =>
+    String(k.Status || 'Aktif') === 'Aktif' && String(k.NamaKategori).toLowerCase() !== String(master.namaKategoriIuran || '').toLowerCase());
+  const selJenis = el('select', { class: 'input', name: 'Jenis', required: '' },
+    el('option', { value: 'Pengeluaran' }, 'Pengeluaran'),
+    el('option', { value: 'Pemasukan' }, 'Pemasukan (Umum / Non-Iuran)'));
+  selJenis.value = v.Jenis || 'Pengeluaran';
+
+  const selKat = el('select', { class: 'input', name: 'ID_Kategori', required: '' });
+  const isiOpsiKategori = () => {
+    const cocok = katAktif.filter(k => k.Jenis === selJenis.value);
+    selKat.replaceChildren(el('option', { value: '' }, '-- Pilih Kategori --'),
+      ...cocok.map(k => el('option', { value: k.ID }, k.NamaKategori)));
+    if (v.ID_Kategori && cocok.some(k => k.ID === v.ID_Kategori)) selKat.value = v.ID_Kategori;
+  };
+  isiOpsiKategori();
+  selJenis.addEventListener('change', isiOpsiKategori);
+
+  const inpFoto = el('input', { class: 'input', type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+  const f = el('form', {},
+    medan('Tanggal', el('input', { class: 'input', name: 'Tanggal', type: 'date', value: v.Tanggal || hariIniServer, max: hariIniServer, required: '' })),
+    medan('Jenis Transaksi', selJenis),
+    medan('Kategori', selKat),
+    medan('Nominal (Rp)', el('input', { class: 'input', name: 'Nominal', type: 'number', min: '1', step: '1', value: v.Nominal || '', required: '' })),
+    medan('Keterangan', el('textarea', { class: 'input', name: 'Keterangan', required: '', maxlength: '500' }, v.Keterangan || '')),
+    medan('Bukti Nota / Foto (Opsional)', inpFoto, 'Foto nota akan disimpan otomatis di Google Drive.'),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Simpan Transaksi')));
+  pasangValidasi(f, '');
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!await formSah(f)) return;
+    const d = nilaiForm(f);
+    let fotoObj = null;
+    try { fotoObj = await siapkanGambar(inpFoto.files[0], 1280); } catch (err) { toast(err.message, 'error'); return; }
+    if (fotoObj) d.BuktiNota = fotoObj;
+    const pratinjau = fotoObj ? 'data:image/jpeg;base64,' + fotoObj.isi : '';
+    const katObj = katAktif.find(x => String(x.ID) === String(d.ID_Kategori)) || {};
+    tutupModal();
+    dTransaksi.tambahInstan(() => panggilForm('simpanTransaksi', token, d),
+      Object.assign({ ID: '…', KodeTransaksi: '…', SaldoSetelah: 0, ReferensiID: '', BuktiNota: '', _pratinjau: pratinjau,
+        NamaKategori: katObj.NamaKategori || '-', NamaPencatat: pengguna.nama }, d))
+      .then(() => {
+        toast('Transaksi tersimpan dan saldo diperbarui otomatis.', 'sukses');
+        sudahDimuat.dashboard = false;
+        dTransaksi.segarkan();
+      })
+      .catch(err => { if (!err.jaringan) bukaFormTransaksi(Object.assign({}, d, { BuktiNota: undefined }), err.message); });
+  });
+  bukaModal('Catat Transaksi Kas', f);
+  if (galat) tandaiGalatServer(f, galat);
+}
+
+function konfirmasiHapusTransaksi(o) {
+  konfirmasiHapus('Hapus transaksi ' + o.KodeTransaksi + ' (' + rupiah(o.Nominal) + ')? Saldo kas akan dihitung ulang otomatis.', () => {
+    dTransaksi.hapusInstan(o, b => panggil('hapusTransaksi', token, b.ID))
+      .then(() => {
+        toast('Transaksi dihapus dan saldo dihitung ulang.', 'sukses');
+        sudahDimuat.dashboard = false;
+        dTransaksi.segarkan();
+      }).catch(() => {});
+  });
+}
+// ===== AKHIR BLOK: TRANSAKSI_KAS =====
+
+// ===== BLOK: LAPORAN =====
+function ubahModeLaporan() {
+  const m = $('lap-mode').value;
+  $('lap-tanggal').classList.toggle('disembunyikan', m !== 'harian');
+  $('lap-periode').classList.toggle('disembunyikan', m !== 'bulanan');
+  $('lap-tahun').classList.toggle('disembunyikan', m !== 'tahunan');
+}
+
+async function muatLaporanKas() {
+  const mode = $('lap-mode').value;
+  const opsi = { mode: mode, tanggal: $('lap-tanggal').value, periode: $('lap-periode').value, tahun: $('lap-tahun').value };
+  const tbTrx = $('tbody-lap-transaksi');
+  tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat laporan…')));
+  try {
+    const r = await panggil('laporanKas', token, opsi);
+    dataLaporanTerakhir = r;
+    const kartu = (lbl, val, cls) => el('div', { class: 'kartu kartu-angka' },
+      el('span', { class: 'label-angka' }, lbl),
+      el('strong', { class: 'nilai-angka ' + (cls || '') }, rupiah(val)));
+    $('lap-ringkasan').replaceChildren(
+      kartu('Saldo Awal Periode', r.saldoAwalPeriode, ''),
+      kartu('Total Pemasukan', r.totalMasuk, 'teks-sukses'),
+      kartu('Total Pengeluaran', r.totalKeluar, 'teks-bahaya'),
+      kartu('Saldo Akhir Periode', r.saldoAkhirPeriode, ''));
+
+    const tbKat = $('tbody-lap-kategori');
+    if (!r.perKategori.length) {
+      tbKat.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+    } else {
+      tbKat.replaceChildren(...r.perKategori.map(k => el('tr', {},
+        el('td', { 'data-label': 'Jenis' }, badgeStatus(k.Jenis)),
+        el('td', { 'data-label': 'Kategori' }, k.Kategori),
+        el('td', { 'data-label': 'Jumlah', class: 'rata-kanan' }, String(k.Jumlah)),
+        el('td', { 'data-label': 'Total', class: 'rata-kanan' }, rupiah(k.Total)))));
+    }
+
+    $('lap-ket-jumlah').textContent = r.jumlahTransaksi + ' transaksi' + (r.terpotong ? ' (menampilkan 500 pertama)' : '');
+    if (!r.transaksi.length) {
+      tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+    } else {
+      tbTrx.replaceChildren(...r.transaksi.map(t => el('tr', {},
+        el('td', { 'data-label': 'Kode' }, t.KodeTransaksi),
+        el('td', { 'data-label': 'Tanggal' }, t.Tanggal),
+        el('td', { 'data-label': 'Jenis' }, badgeStatus(t.Jenis)),
+        el('td', { 'data-label': 'Kategori' }, t.NamaKategori),
+        el('td', { 'data-label': 'Keterangan' }, t.Keterangan),
+        el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(t.Nominal)),
+        el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(t.SaldoSetelah)))));
+    }
+  } catch (e) {
+    tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat laporan.')));
+  }
+}
+
+function cetakLaporanPdf() {
+  if (!dataLaporanTerakhir) { toast('Tampilkan laporan terlebih dahulu.', 'error'); return; }
+  const r = dataLaporanTerakhir;
+  const area = $('area-cetak');
+  area.replaceChildren(
+    el('div', { class: 'cetak-kepala' },
+      el('div', {}, el('h2', {}, r.judulAplikasi), el('p', {}, 'Laporan Keuangan Kas — ' + r.labelPeriode)),
+      el('div', {}, el('div', {}, 'Dicetak: ' + r.dicetakPada))),
+    el('div', { class: 'cetak-ringkas' },
+      el('span', {}, 'Saldo Awal: ' + rupiah(r.saldoAwalPeriode)),
+      el('span', {}, 'Pemasukan: ' + rupiah(r.totalMasuk)),
+      el('span', {}, 'Pengeluaran: ' + rupiah(r.totalKeluar)),
+      el('span', {}, 'Saldo Akhir: ' + rupiah(r.saldoAkhirPeriode))),
+    el('table', { class: 'cetak-tabel' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Kode'), el('th', {}, 'Tanggal'), el('th', {}, 'Jenis'), el('th', {}, 'Kategori'), el('th', {}, 'Keterangan'), el('th', {}, 'Nominal'), el('th', {}, 'Saldo'))),
+      el('tbody', {}, r.transaksi.map(t => el('tr', {},
+        el('td', {}, t.KodeTransaksi), el('td', {}, t.Tanggal), el('td', {}, t.Jenis),
+        el('td', {}, t.NamaKategori), el('td', {}, t.Keterangan),
+        el('td', { class: 'rata-kanan' }, rupiah(t.Nominal)), el('td', { class: 'rata-kanan' }, rupiah(t.SaldoSetelah)))))),
+    el('div', { class: 'cetak-ttd' },
+      el('div', {}, el('p', {}, 'Mengetahui, Wali Kelas / Guru'), el('br'), el('br'), el('p', {}, '(...........................)')),
+      el('div', {}, el('p', {}, 'Bendahara Kelas'), el('br'), el('br'), el('p', {}, '(...........................)'))));
+  window.print();
+}
+
+function isiDefaultFilterTanggal() {
+  const hari = hariIniServer || new Date().toISOString().slice(0, 10);
+  const per = pengaturanApp.periodeAktif || hari.slice(0, 7);
+  if (!$('rekap-iuran-periode').value) $('rekap-iuran-periode').value = per;
+  if (!$('lap-tanggal').value) $('lap-tanggal').value = hari;
+  if (!$('lap-periode').value) $('lap-periode').value = per;
+  if (!$('lap-tahun').value) $('lap-tahun').value = hari.slice(0, 4);
+}
+
+function inisialisasiKeuangan() {
+  dIuran = buatDaftar('daftarIuran', renderIuran, 'iuran', 'IuranSiswa', {
+    pager: 'pager-iuran',
+    saring: () => ({ periode: $('filter-iuran-periode').value, status: $('filter-iuran-status').value })
+  });
+  dTransaksi = buatDaftar('daftarTransaksi', renderTransaksi, 'transaksi', 'TransaksiKas', {
+    pager: 'pager-transaksi',
+    saring: () => ({ jenis: $('filter-trx-jenis').value, dari: $('filter-trx-dari').value, sampai: $('filter-trx-sampai').value })
+  });
+
+  const cariIuran = jedaKetik(q => dIuran.cari(q));
+  $('cari-iuran').addEventListener('input', e => cariIuran(e.target.value.trim()));
+  $('filter-iuran-periode').addEventListener('change', () => dIuran.cari(dIuran.st.q));
+  $('filter-iuran-status').addEventListener('change', () => dIuran.cari(dIuran.st.q));
+  $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran());
+
+  const bukaTabIuran = tab => {
+    const riw = tab === 'riwayat';
+    $('tab-iuran-riwayat').classList.toggle('aktif', riw);
+    $('tab-iuran-rekap').classList.toggle('aktif', !riw);
+    $('panel-iuran-riwayat').classList.toggle('disembunyikan', !riw);
+    $('panel-iuran-rekap').classList.toggle('disembunyikan', riw);
+    if (!riw) muatRekapIuran();
+  };
+  $('tab-iuran-riwayat').addEventListener('click', () => bukaTabIuran('riwayat'));
+  $('tab-iuran-rekap').addEventListener('click', () => bukaTabIuran('rekap'));
+  $('btn-muat-rekap-iuran').addEventListener('click', muatRekapIuran);
+  $('btn-cetak-rekap-iuran').addEventListener('click', cetakRekapIuran);
+  $('btn-csv-rekap-iuran').addEventListener('click', () => {
+    if (!dataRekapIuranTerakhir) { toast('Tampilkan rekap terlebih dahulu.', 'error'); return; }
+    const rows = [['NIS', 'Nama Siswa', 'Kelas', 'Kewajiban', 'Dibayar', 'Kurang', 'Status']].concat(
+      dataRekapIuranTerakhir.baris.map(x => [x.NIS, x.NamaSiswa, x.Kelas, x.Kewajiban, x.Dibayar, x.Kurang, x.Status]));
+    unduhCsv('rekap-iuran-' + dataRekapIuranTerakhir.periode + '.csv', rows);
+  });
+  $('btn-lihat-rekap-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaTabIuran('rekap'); });
+
+  const cariTrx = jedaKetik(q => dTransaksi.cari(q));
+  $('cari-transaksi').addEventListener('input', e => cariTrx(e.target.value.trim()));
+  $('filter-trx-jenis').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
+  $('filter-trx-dari').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
+  $('filter-trx-sampai').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
+  $('btn-tambah-transaksi').addEventListener('click', () => bukaFormTransaksi());
+
+  $('lap-mode').addEventListener('change', ubahModeLaporan);
+  $('btn-tampil-laporan').addEventListener('click', muatLaporanKas);
+  $('btn-cetak-laporan').addEventListener('click', cetakLaporanPdf);
+  $('btn-csv-laporan').addEventListener('click', () => {
+    if (!dataLaporanTerakhir) { toast('Tampilkan laporan terlebih dahulu.', 'error'); return; }
+    const rows = [['Kode', 'Tanggal', 'Jenis', 'Kategori', 'Keterangan', 'Nominal', 'Saldo']].concat(
+      dataLaporanTerakhir.transaksi.map(t => [t.KodeTransaksi, t.Tanggal, t.Jenis, t.NamaKategori, t.Keterangan, t.Nominal, t.SaldoSetelah]));
+    unduhCsv('laporan-kas-' + dataLaporanTerakhir.periode + '.csv', rows);
+  });
+}
+// ===== AKHIR BLOK: LAPORAN =====
+</script>

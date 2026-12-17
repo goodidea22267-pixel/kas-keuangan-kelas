@@ -1,0 +1,501 @@
+// ===== BLOK: IURAN_SISWA =====
+function nomorUrutDokumen_(kunci, awalan) {
+  const props = PropertiesService.getScriptProperties();
+  const n = Number(props.getProperty(kunci) || 0) + 1;
+  props.setProperty(kunci, String(n));
+  return awalan + '-' + String(n).padStart(4, '0');
+}
+
+function daftarIuran(token, opsi) {
+  return respon_(() => halamanIuran_(cekSesi_(token, null), opsi));
+}
+
+function halamanIuran_(sesi, opsi) {
+  opsi = opsi || {};
+  const semuaSiswa = bacaTabel_(SHEETS.SISWA, true);
+  const petaSiswa = {};
+  semuaSiswa.forEach(s => { petaSiswa[String(s.ID)] = s; });
+  const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
+  let siswaMilik = '';
+  if (sesi.role === 'Siswa') {
+    const own = semuaSiswa.find(s => String(s.ID_Pengguna) === sesi.id);
+    siswaMilik = own ? String(own.ID) : '__TIDAK_ADA__';
+  }
+  const saring = b => {
+    if (sesi.role === 'Siswa' && String(b.ID_Siswa) !== siswaMilik) return false;
+    if (opsi.periode && normPeriode_(b.Periode) !== normPeriode_(opsi.periode)) return false;
+    if (opsi.status && String(b.StatusBayar) !== String(opsi.status)) return false;
+    if (opsi.idSiswa && String(b.ID_Siswa) !== String(opsi.idSiswa)) return false;
+    return true;
+  };
+  const pk = halaman_(SHEETS.IURAN, {
+    q: opsi.q, mulai: opsi.mulai, jumlah: opsi.jumlah || 25,
+    kolom: ['ID', 'NoKuitansi', 'Tanggal', 'ID_Siswa', 'Periode', 'Nominal', 'StatusBayar', 'Keterangan', 'ID_Transaksi', 'DicatatOleh'],
+    saring: saring,
+    teksCari: (b, h) => {
+      const s = petaSiswa[String(b[h.indexOf('ID_Siswa')])] || {};
+      return [s.NamaSiswa || '', s.NIS || '', s.Kelas || '', petaUser[b[h.indexOf('DicatatOleh')]] || ''].join(' ');
+    }
+  });
+  const iSis = pk.kolom.indexOf('ID_Siswa'), iCat = pk.kolom.indexOf('DicatatOleh');
+  const iTgl = pk.kolom.indexOf('Tanggal'), iPer = pk.kolom.indexOf('Periode');
+  pk.kolom.push('NamaSiswa', 'NIS', 'Kelas', 'NamaPencatat');
+  pk.baris = pk.baris.map(r => {
+    const salin = r.slice();
+    if (iTgl >= 0) salin[iTgl] = normTanggal_(salin[iTgl]);
+    if (iPer >= 0) salin[iPer] = normPeriode_(salin[iPer]);
+    const s = petaSiswa[String(salin[iSis])] || {};
+    return salin.concat([s.NamaSiswa || '-', s.NIS || '-', s.Kelas || '-', petaUser[salin[iCat]] || '-']);
+  });
+  return pk;
+}
+
+function simpanIuranInternal_(sesi, input) {
+  const tgl = tanggalSah_(input && input.Tanggal, 'Tanggal', false);
+  const idSiswa = teksWajib_(input && input.ID_Siswa, 'Siswa', 30);
+  const periode = periodeSah_(input && input.Periode, 'Periode');
+  const nominal = angka_(input && input.Nominal, 'Nominal', 1, 1e9, true);
+  const ket = teksOpsional_(input && input.Keterangan, 'Keterangan', 500);
+
+  return denganKunci_(() => {
+    const siswa = bacaTabel_(SHEETS.SISWA, false).find(s => String(s.ID) === idSiswa);
+    if (!siswa) throw new Error('Data siswa tidak ditemukan.');
+    if (String(siswa.Status || 'Aktif') !== 'Aktif') throw new Error('Siswa berstatus Nonaktif tidak dapat dicatat iurannya.');
+    const katIuran = cariKategoriIuran_();
+    const blnKode = periode.replace('-', '');
+    const noKuitansi = nomorUrutDokumen_('NO_KWT', 'KWT-' + blnKode);
+    const kodeTrx = nomorUrutDokumen_('NO_TRX', 'TRX-' + tgl.replace(/-/g, '').slice(0, 6));
+    const iuran = tambahBaris_(SHEETS.IURAN, {
+      NoKuitansi: noKuitansi,
+      Tanggal: tgl,
+      ID_Siswa: idSiswa,
+      Periode: periode,
+      Nominal: nominal,
+      StatusBayar: 'Cicil',
+      Keterangan: ket,
+      ID_Transaksi: '',
+      DicatatOleh: sesi.id
+    });
+    const ketTrx = 'Iuran kas ' + siswa.NamaSiswa + ' (' + periode + ')' + (ket ? ' - ' + ket : '');
+    const trx = tambahBaris_(SHEETS.TRANSAKSI, {
+      KodeTransaksi: kodeTrx,
+      Tanggal: tgl,
+      Jenis: 'Pemasukan',
+      ID_Kategori: katIuran.ID,
+      Nominal: nominal,
+      SaldoSetelah: 0,
+      Keterangan: ketTrx,
+      BuktiNota: '',
+      ReferensiID: iuran.ID,
+      DicatatOleh: sesi.id
+    });
+    ubahBaris_(SHEETS.IURAN, iuran.ID, { ID_Transaksi: trx.ID });
+    const statusBaru = hitungUlangStatusIuran_(idSiswa, periode);
+    hitungUlangSaldo_();
+    catatAudit_(sesi, 'TAMBAH', SHEETS.IURAN.nama, iuran.ID,
+      'Catat iuran ' + noKuitansi + ' ' + siswa.NamaSiswa + ' periode ' + periode + ' Rp ' + nominal + ' (otomatis masuk ' + kodeTrx + ')');
+    return Object.assign({}, iuran, {
+      Tanggal: tgl,
+      Periode: periode,
+      ID_Transaksi: trx.ID,
+      StatusBayar: statusBaru,
+      NamaSiswa: siswa.NamaSiswa,
+      NIS: siswa.NIS,
+      Kelas: siswa.Kelas,
+      NamaPencatat: sesi.nama
+    });
+  });
+}
+
+function simpanIuran(token, input) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin', 'Bendahara']);
+    return simpanIuranInternal_(sesi, input);
+  });
+}
+
+function hapusIuran(token, id) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin']);
+    return denganKunci_(() => {
+      const lama = bacaTabel_(SHEETS.IURAN, false).find(r => String(r.ID) === String(id));
+      if (!lama) return true;
+      const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, false);
+      const trxTerkait = semuaTrx.find(t => String(t.ID) === String(lama.ID_Transaksi) || String(t.ReferensiID) === String(lama.ID));
+      if (trxTerkait) hapusBaris_(SHEETS.TRANSAKSI, String(trxTerkait.ID));
+      hapusBaris_(SHEETS.IURAN, String(id));
+      hitungUlangStatusIuran_(lama.ID_Siswa, lama.Periode);
+      hitungUlangSaldo_();
+      catatAudit_(sesi, 'HAPUS', SHEETS.IURAN.nama, String(id),
+        'Hapus iuran ' + lama.NoKuitansi + ' Rp ' + lama.Nominal + (trxTerkait ? ' beserta transaksi ' + trxTerkait.KodeTransaksi : ''));
+      return true;
+    });
+  });
+}
+
+function rekapIuranSiswa(token, periode) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, null);
+    const per = periodeSah_(periode || hariIni_().slice(0, 7), 'Periode');
+    const wajib = bacaPengaturan_().kewajibanIuran;
+    let siswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+    if (sesi.role === 'Siswa') siswa = siswa.filter(s => String(s.ID_Pengguna) === sesi.id);
+    const iuran = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === per);
+    const bayarPerSiswa = {};
+    iuran.forEach(x => {
+      const k = String(x.ID_Siswa);
+      bayarPerSiswa[k] = (bayarPerSiswa[k] || 0) + (Number(x.Nominal) || 0);
+    });
+    let jmlLunas = 0, jmlCicil = 0, jmlBelum = 0, totalTerkumpul = 0;
+    const baris = siswa.map(s => {
+      const dibayar = bayarPerSiswa[String(s.ID)] || 0;
+      const kurang = Math.max(0, wajib - dibayar);
+      const status = dibayar >= wajib ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar');
+      if (status === 'Lunas') jmlLunas++;
+      else if (status === 'Cicil') jmlCicil++;
+      else jmlBelum++;
+      totalTerkumpul += dibayar;
+      return {
+        ID_Siswa: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+        Kewajiban: wajib, Dibayar: dibayar, Kurang: kurang, Status: status
+      };
+    });
+    baris.sort((a, b) => String(a.NamaSiswa).localeCompare(String(b.NamaSiswa)));
+    return {
+      periode: per, kewajiban: wajib, totalSiswa: baris.length,
+      jmlLunas: jmlLunas, jmlCicil: jmlCicil, jmlBelum: jmlBelum,
+      totalTerkumpul: totalTerkumpul, totalTarget: baris.length * wajib, baris: baris
+    };
+  });
+}
+
+function detailKuitansi(token, idIuran) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, null);
+    const id = teksWajib_(idIuran, 'ID Iuran', 30);
+    const iuran = bacaTabel_(SHEETS.IURAN, true).find(x => String(x.ID) === id);
+    if (!iuran) throw new Error('Data pembayaran iuran tidak ditemukan.');
+    const siswa = bacaTabel_(SHEETS.SISWA, true).find(s => String(s.ID) === String(iuran.ID_Siswa));
+    if (sesi.role === 'Siswa' && (!siswa || String(siswa.ID_Pengguna) !== sesi.id)) {
+      throw new Error('Anda tidak memiliki akses ke kuitansi ini.');
+    }
+    const wajib = bacaPengaturan_().kewajibanIuran;
+    const perIuran = normPeriode_(iuran.Periode);
+    const totalPeriode = bacaTabel_(SHEETS.IURAN, true)
+      .filter(x => String(x.ID_Siswa) === String(iuran.ID_Siswa) && normPeriode_(x.Periode) === perIuran)
+      .reduce((acc, x) => acc + (Number(x.Nominal) || 0), 0);
+    const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
+    return {
+      judulAplikasi: CONFIG_APP.judul,
+      ID: iuran.ID,
+      NoKuitansi: iuran.NoKuitansi,
+      Tanggal: normTanggal_(iuran.Tanggal),
+      Periode: perIuran,
+      Nominal: Number(iuran.Nominal) || 0,
+      Kewajiban: wajib,
+      TotalPeriode: totalPeriode,
+      Kurang: Math.max(0, wajib - totalPeriode),
+      StatusBayar: totalPeriode >= wajib ? 'Lunas' : 'Cicil',
+      Keterangan: iuran.Keterangan || '-',
+      NamaSiswa: siswa ? siswa.NamaSiswa : '-',
+      NIS: siswa ? siswa.NIS : '-',
+      Kelas: siswa ? siswa.Kelas : '-',
+      NamaPencatat: petaUser[iuran.DicatatOleh] || '-',
+      DicetakPada: teksTanggal_(new Date())
+    };
+  });
+}
+// ===== AKHIR BLOK: IURAN_SISWA =====
+
+// ===== BLOK: TRANSAKSI_KAS =====
+function daftarTransaksi(token, opsi) {
+  return respon_(() => halamanTransaksi_(cekSesi_(token, null), opsi));
+}
+
+function halamanTransaksi_(sesi, opsi) {
+  opsi = opsi || {};
+  const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
+  const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
+  const saring = b => {
+    if (opsi.jenis && String(b.Jenis) !== String(opsi.jenis)) return false;
+    if (opsi.kategori && String(b.ID_Kategori) !== String(opsi.kategori)) return false;
+    const tgl = normTanggal_(b.Tanggal);
+    if (opsi.dari && tgl < String(opsi.dari)) return false;
+    if (opsi.sampai && tgl > String(opsi.sampai)) return false;
+    return true;
+  };
+  const pk = halaman_(SHEETS.TRANSAKSI, {
+    q: opsi.q, mulai: opsi.mulai, jumlah: opsi.jumlah || 25,
+    kolom: ['ID', 'KodeTransaksi', 'Tanggal', 'Jenis', 'ID_Kategori', 'Nominal', 'SaldoSetelah', 'Keterangan', 'BuktiNota', 'ReferensiID', 'DicatatOleh'],
+    saring: saring,
+    teksCari: (b, h) => [petaKat[b[h.indexOf('ID_Kategori')]] || '', petaUser[b[h.indexOf('DicatatOleh')]] || ''].join(' ')
+  });
+  const iKat = pk.kolom.indexOf('ID_Kategori'), iCat = pk.kolom.indexOf('DicatatOleh'), iTgl = pk.kolom.indexOf('Tanggal');
+  pk.kolom.push('NamaKategori', 'NamaPencatat');
+  pk.baris = pk.baris.map(r => {
+    const salin = r.slice();
+    if (iTgl >= 0) salin[iTgl] = normTanggal_(salin[iTgl]);
+    return salin.concat([petaKat[salin[iKat]] || '-', petaUser[salin[iCat]] || '-']);
+  });
+  return pk;
+}
+
+function simpanTransaksiInternal_(sesi, input, gambarId) {
+  const tgl = tanggalSah_(input && input.Tanggal, 'Tanggal', false);
+  const jenis = pilihanSah_(input && input.Jenis, 'Jenis', ['Pemasukan', 'Pengeluaran']);
+  const idKat = teksWajib_(input && input.ID_Kategori, 'Kategori', 30);
+  const nominal = angka_(input && input.Nominal, 'Nominal', 1, 1e12, true);
+  const ket = teksWajib_(input && input.Keterangan, 'Keterangan', 500);
+
+  return denganKunci_(() => {
+    const kat = bacaTabel_(SHEETS.KATEGORI, false).find(k => String(k.ID) === idKat);
+    if (!kat) throw new Error('Kategori kas tidak ditemukan.');
+    if (String(kat.Status || 'Aktif') !== 'Aktif') throw new Error('Kategori kas berstatus Nonaktif.');
+    if (String(kat.Jenis) !== jenis) throw new Error('Kategori tidak sesuai dengan jenis transaksi (' + jenis + ').');
+    if (String(kat.NamaKategori).toLowerCase() === NAMA_KATEGORI_IURAN.toLowerCase()) {
+      throw new Error('Pembayaran iuran siswa wajib dicatat melalui menu Iuran Siswa agar tidak terjadi transaksi ganda.');
+    }
+    const kodeTrx = nomorUrutDokumen_('NO_TRX', 'TRX-' + tgl.replace(/-/g, '').slice(0, 6));
+    const trx = tambahBaris_(SHEETS.TRANSAKSI, {
+      KodeTransaksi: kodeTrx,
+      Tanggal: tgl,
+      Jenis: jenis,
+      ID_Kategori: idKat,
+      Nominal: nominal,
+      SaldoSetelah: 0,
+      Keterangan: ket,
+      BuktiNota: gambarId || '',
+      ReferensiID: '',
+      DicatatOleh: sesi.id
+    });
+    const saldoAkhir = hitungUlangSaldo_();
+    const terbaru = bacaTabel_(SHEETS.TRANSAKSI, true).find(x => String(x.ID) === String(trx.ID)) || trx;
+    catatAudit_(sesi, 'TAMBAH', SHEETS.TRANSAKSI.nama, trx.ID,
+      'Catat ' + jenis + ' ' + kodeTrx + ' (' + kat.NamaKategori + ') Rp ' + nominal + ' - ' + ket.slice(0, 80));
+    return Object.assign({}, terbaru, {
+      Tanggal: tgl,
+      SaldoSetelah: Number(terbaru.SaldoSetelah || saldoAkhir),
+      NamaKategori: kat.NamaKategori,
+      NamaPencatat: sesi.nama
+    });
+  });
+}
+
+function simpanTransaksi(token, input) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin', 'Bendahara']);
+    const tgl = tanggalSah_(input && input.Tanggal, 'Tanggal', false);
+    const jenis = pilihanSah_(input && input.Jenis, 'Jenis', ['Pemasukan', 'Pengeluaran']);
+    const idKat = teksWajib_(input && input.ID_Kategori, 'Kategori', 30);
+    angka_(input && input.Nominal, 'Nominal', 1, 1e12, true);
+    teksWajib_(input && input.Keterangan, 'Keterangan', 500);
+    const kat = bacaTabel_(SHEETS.KATEGORI, true).find(k => String(k.ID) === idKat);
+    if (!kat || String(kat.Status || 'Aktif') !== 'Aktif') throw new Error('Kategori kas tidak valid atau nonaktif.');
+    if (String(kat.Jenis) !== jenis) throw new Error('Kategori tidak sesuai dengan jenis transaksi (' + jenis + ').');
+    if (String(kat.NamaKategori).toLowerCase() === NAMA_KATEGORI_IURAN.toLowerCase()) {
+      throw new Error('Pembayaran iuran siswa wajib dicatat melalui menu Iuran Siswa agar tidak terjadi transaksi ganda.');
+    }
+    const gambarBaru = input && input.BuktiNota && typeof input.BuktiNota === 'object'
+      ? simpanGambar_(input.BuktiNota, 'nota_' + tgl, sesi) : '';
+    try {
+      return simpanTransaksiInternal_(sesi, input, gambarBaru);
+    } catch (e) {
+      if (gambarBaru) buangGambar_(gambarBaru);
+      throw e;
+    }
+  });
+}
+
+function hapusTransaksi(token, id) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin']);
+    return denganKunci_(() => {
+      const lama = bacaTabel_(SHEETS.TRANSAKSI, false).find(r => String(r.ID) === String(id));
+      if (!lama) return true;
+      if (String(lama.ReferensiID || '').trim()) {
+        throw new Error('Transaksi ini berasal dari Iuran Siswa. Hapus melalui menu Iuran Siswa agar data tetap sinkron.');
+      }
+      hapusBaris_(SHEETS.TRANSAKSI, String(id));
+      hitungUlangSaldo_();
+      if (lama.BuktiNota) buangGambar_(lama.BuktiNota);
+      catatAudit_(sesi, 'HAPUS', SHEETS.TRANSAKSI.nama, String(id),
+        'Hapus ' + lama.Jenis + ' ' + lama.KodeTransaksi + ' Rp ' + lama.Nominal);
+      return true;
+    });
+  });
+}
+// ===== AKHIR BLOK: TRANSAKSI_KAS =====
+
+// ===== BLOK: DASHBOARD_DAN_LAPORAN =====
+function ringkasanDashboard(token) {
+  return respon_(() => hitungRingkasanDashboard_(cekSesi_(token, null)));
+}
+
+function hitungRingkasanDashboard_(sesi) {
+  const pengaturan = bacaPengaturan_();
+  const bulanIni = pengaturan.periodeAktif;
+  const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, true);
+  let totalMasuk = 0, totalKeluar = 0, masukBulan = 0, keluarBulan = 0;
+  const perBulan = {};
+  semuaTrx.forEach(t => {
+    const nom = Number(t.Nominal) || 0;
+    const tgl = String(t.Tanggal).slice(0, 10);
+    const bln = tgl.slice(0, 7);
+    if (!perBulan[bln]) perBulan[bln] = { masuk: 0, keluar: 0 };
+    if (String(t.Jenis) === 'Pemasukan') {
+      totalMasuk += nom;
+      perBulan[bln].masuk += nom;
+      if (bln === bulanIni) masukBulan += nom;
+    } else {
+      totalKeluar += nom;
+      perBulan[bln].keluar += nom;
+      if (bln === bulanIni) keluarBulan += nom;
+    }
+  });
+  const saldoSaatIni = pengaturan.saldoAwal + totalMasuk - totalKeluar;
+
+  // 6 bulan terakhir untuk grafik
+  const labelBulan = [], dataMasuk = [], dataKeluar = [];
+  const skrg = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(skrg.getFullYear(), skrg.getMonth() - i, 1);
+    const bln = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    labelBulan.push(bln);
+    dataMasuk.push(perBulan[bln] ? perBulan[bln].masuk : 0);
+    dataKeluar.push(perBulan[bln] ? perBulan[bln].keluar : 0);
+  }
+
+  const semuaSiswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+  const iuranBulan = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === bulanIni);
+  const bayarBulan = {};
+  iuranBulan.forEach(x => { bayarBulan[String(x.ID_Siswa)] = (bayarBulan[String(x.ID_Siswa)] || 0) + (Number(x.Nominal) || 0); });
+
+  let jmlLunas = 0, jmlBelumLunas = 0;
+  const belumLunas = [];
+  semuaSiswa.forEach(s => {
+    const dibayar = bayarBulan[String(s.ID)] || 0;
+    if (dibayar >= pengaturan.kewajibanIuran) jmlLunas++;
+    else {
+      jmlBelumLunas++;
+      if (sesi.role !== 'Siswa' && belumLunas.length < 10) {
+        belumLunas.push({
+          ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+          Dibayar: dibayar, Kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
+          Status: dibayar > 0 ? 'Cicil' : 'Belum Bayar'
+        });
+      }
+    }
+  });
+
+  let statusPribadi = null;
+  if (sesi.role === 'Siswa') {
+    const own = semuaSiswa.find(s => String(s.ID_Pengguna) === sesi.id);
+    if (own) {
+      const dibayar = bayarBulan[String(own.ID)] || 0;
+      statusPribadi = {
+        tertaut: true, NamaSiswa: own.NamaSiswa, NIS: own.NIS, Kelas: own.Kelas,
+        periode: bulanIni, kewajiban: pengaturan.kewajibanIuran, dibayar: dibayar,
+        kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
+        status: dibayar >= pengaturan.kewajibanIuran ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar')
+      };
+    } else {
+      statusPribadi = { tertaut: false, periode: bulanIni, kewajiban: pengaturan.kewajibanIuran };
+    }
+  }
+
+  return {
+    bulanIni: bulanIni,
+    saldoAwal: pengaturan.saldoAwal,
+    kewajibanIuran: pengaturan.kewajibanIuran,
+    saldoSaatIni: saldoSaatIni,
+    totalMasuk: totalMasuk,
+    totalKeluar: totalKeluar,
+    masukBulan: masukBulan,
+    keluarBulan: keluarBulan,
+    totalSiswa: semuaSiswa.length,
+    jmlLunas: jmlLunas,
+    jmlBelumLunas: jmlBelumLunas,
+    belumLunas: belumLunas,
+    statusPribadi: statusPribadi,
+    grafik: { label: labelBulan, masuk: dataMasuk, keluar: dataKeluar }
+  };
+}
+
+function laporanKas(token, opsi) {
+  return respon_(() => {
+    cekSesi_(token, ['Admin', 'Guru', 'Bendahara']);
+    opsi = opsi || {};
+    const mode = pilihanSah_(opsi.mode || 'bulanan', 'Mode Laporan', ['harian', 'bulanan', 'tahunan']);
+    const hari = hariIni_();
+    let kunciPeriode = '', labelPeriode = '', batasAwal = '', batasAkhir = '';
+    if (mode === 'harian') {
+      kunciPeriode = tanggalSah_(opsi.tanggal || hari, 'Tanggal', true);
+      labelPeriode = 'Harian (' + kunciPeriode + ')';
+      batasAwal = kunciPeriode; batasAkhir = kunciPeriode;
+    } else if (mode === 'bulanan') {
+      kunciPeriode = periodeSah_(opsi.periode || hari.slice(0, 7), 'Bulan');
+      labelPeriode = 'Bulanan (' + kunciPeriode + ')';
+      batasAwal = kunciPeriode + '-01'; batasAkhir = kunciPeriode + '-31';
+    } else {
+      const thn = String(opsi.tahun || hari.slice(0, 4)).trim();
+      if (!/^\d{4}$/.test(thn)) throw new Error('Tahun harus 4 digit (contoh 2026).');
+      kunciPeriode = thn;
+      labelPeriode = 'Tahunan (' + thn + ')';
+      batasAwal = thn + '-01-01'; batasAkhir = thn + '-12-31';
+    }
+
+    const pengaturan = bacaPengaturan_();
+    const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
+    const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
+    const semua = bacaTabel_(SHEETS.TRANSAKSI, true);
+
+    let saldoSebelum = pengaturan.saldoAwal;
+    let totalMasuk = 0, totalKeluar = 0;
+    const perKategori = {};
+    const cocok = [];
+
+    semua.forEach(t => {
+      const tgl = String(t.Tanggal).slice(0, 10);
+      const nom = Number(t.Nominal) || 0;
+      if (tgl < batasAwal) {
+        saldoSebelum += String(t.Jenis) === 'Pemasukan' ? nom : -nom;
+      } else if (tgl >= batasAwal && tgl <= batasAkhir) {
+        const namaKat = petaKat[t.ID_Kategori] || '-';
+        if (String(t.Jenis) === 'Pemasukan') totalMasuk += nom; else totalKeluar += nom;
+        const kKat = t.Jenis + '|' + namaKat;
+        if (!perKategori[kKat]) perKategori[kKat] = { Jenis: t.Jenis, Kategori: namaKat, Jumlah: 0, Total: 0 };
+        perKategori[kKat].Jumlah++;
+        perKategori[kKat].Total += nom;
+        cocok.push({
+          ID: t.ID, KodeTransaksi: t.KodeTransaksi, Tanggal: tgl, Jenis: t.Jenis,
+          NamaKategori: namaKat, Nominal: nom, SaldoSetelah: Number(t.SaldoSetelah) || 0,
+          Keterangan: t.Keterangan, NamaPencatat: petaUser[t.DicatatOleh] || '-',
+          Dibuat: String(t.Dibuat || '')
+        });
+      }
+    });
+
+    cocok.sort((a, b) => {
+      const ka = a.Tanggal + '|' + a.Dibuat + '|' + a.ID;
+      const kb = b.Tanggal + '|' + b.Dibuat + '|' + b.ID;
+      return ka < kb ? -1 : (ka > kb ? 1 : 0);
+    });
+
+    return {
+      judulAplikasi: CONFIG_APP.judul,
+      mode: mode,
+      periode: kunciPeriode,
+      labelPeriode: labelPeriode,
+      saldoAwalPeriode: saldoSebelum,
+      totalMasuk: totalMasuk,
+      totalKeluar: totalKeluar,
+      saldoAkhirPeriode: saldoSebelum + totalMasuk - totalKeluar,
+      jumlahTransaksi: cocok.length,
+      perKategori: Object.values(perKategori).sort((a, b) => b.Total - a.Total),
+      transaksi: cocok.slice(0, 500),
+      terpotong: cocok.length > 500,
+      dicetakPada: teksTanggal_(new Date())
+    };
+  });
+}
+// ===== AKHIR BLOK: DASHBOARD_DAN_LAPORAN =====

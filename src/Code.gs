@@ -3,7 +3,8 @@ const ID_SPREADSHEET = '1-VKBEtxOkZ0_hhEN_FtwIQ5g9MLjqnyeXL3G9CfR4U8';
 const CONFIG_APP = {
   judul: 'Kas keuangan kelas',
   roles: ['Admin', 'Guru', 'Bendahara', 'Siswa'],
-  webAppUrl: 'https://script.google.com/macros/s/AKfycbzqlUWeKjZp9YF1BHKlnWtGJZIxHM6XXHUIG3EG8hvOM8swf8fif8si_B1bvX1MWGWI/exec'
+  webAppUrl: 'https://script.google.com/macros/s/AKfycbzqlUWeKjZp9YF1BHKlnWtGJZIxHM6XXHUIG3EG8hvOM8swf8fif8si_B1bvX1MWGWI/exec',
+  publicAppUrl: 'https://goodidea22267-pixel.github.io/kas-keuangan-kelas/'
 };
 const ITERASI_HASH = 2000;
 const SESSION_DURATION_SEC = 21600;

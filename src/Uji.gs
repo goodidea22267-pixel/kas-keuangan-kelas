@@ -334,6 +334,14 @@ function ujiTelegram_(t) {
   });
   t.cek('Notifikasi Telegram: ringkasRentangMinggu_ format rentang M1–M4 tepat', () =>
     ringkasRentangMinggu_([3, 4]) === 'Minggu 3–4' && ringkasRentangMinggu_([1, 2, 3, 4]) === 'Minggu 1–4' && ringkasRentangMinggu_([1, 3, 4]) === 'Minggu 1, 3–4');
+  t.cek('Notifikasi Telegram: Reply Keyboard & Inline Menu aman untuk chat pribadi & grup', () => {
+    const kbPribadi = buatReplyKeyboardTg_(false, false);
+    const kbGrup = buatReplyKeyboardTg_(true, false);
+    const kbGrupPaksa = buatReplyKeyboardTg_(true, true);
+    const adaWebAppPribadi = JSON.stringify(kbPribadi).indexOf('web_app') !== -1;
+    const amanGrup = JSON.stringify(kbGrupPaksa).indexOf('web_app') === -1 && Array.isArray(kbGrup.inline_keyboard);
+    return petakanTombolTg_('💰 Saldo Kas') === '/saldo' && petakanTombolTg_('⚠️ Tunggakan M1–M4') === '/belumlunas' && adaWebAppPribadi && amanGrup;
+  });
   if (t.siswa) {
     t.ditolak('Notifikasi Telegram: Siswa kirim info tunggakan → ditolak', kirimInfoTunggakanTelegram(t.siswa), /akses/);
   }

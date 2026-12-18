@@ -161,4 +161,32 @@ describe("kas-telegram-bridge", () => {
 		expect(result.shouldForward).toBe(false);
 		expect(result.reason).toBe("bot_message");
 	});
+
+	it("meneruskan klik tombol inline callback_query ke GAS", () => {
+		const result = inspectTelegramUpdate({
+			update_id: 601,
+			callback_query: {
+				id: "cb-1",
+				from: { is_bot: false, username: "siswa1" },
+				message: { chat: { id: -1005624099404, type: "supergroup" } },
+				data: "/belumlunas",
+			},
+		});
+		expect(result.shouldForward).toBe(true);
+		expect(result.reason).toBe("callback_query");
+		expect(result.command).toBe("/belumlunas");
+	});
+
+	it("meneruskan tombol Reply Keyboard di grup ke GAS", () => {
+		const result = inspectTelegramUpdate({
+			update_id: 602,
+			message: {
+				chat: { id: -1005624099404, type: "supergroup" },
+				from: { is_bot: false, username: "siswa1" },
+				text: "⚠️ Tunggakan M1–M4",
+			},
+		});
+		expect(result.shouldForward).toBe(true);
+		expect(result.reason).toBe("reply_keyboard");
+	});
 });

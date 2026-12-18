@@ -65,6 +65,7 @@ function kirimTelegram_(chatIds, pesanHtml, opsiTambahan) {
       };
       if (opsiTambahan && opsiTambahan.replyTo) muatan.reply_to_message_id = opsiTambahan.replyTo;
       if (opsiTambahan && opsiTambahan.threadId) muatan.message_thread_id = opsiTambahan.threadId;
+      if (opsiTambahan && opsiTambahan.replyMarkup) muatan.reply_markup = opsiTambahan.replyMarkup;
       const resp = UrlFetchApp.fetch(url, {
         method: 'post',
         contentType: 'application/json',
@@ -296,7 +297,7 @@ function aktifkanWebhookTelegram(token) {
         payload: JSON.stringify({
           url: relayUrl,
           secret_token: rahasia,
-          allowed_updates: ['message', 'edited_message', 'channel_post'],
+          allowed_updates: ['message', 'edited_message', 'channel_post', 'callback_query'],
           drop_pending_updates: true
         }),
         muteHttpExceptions: true
@@ -326,11 +327,13 @@ function aktifkanWebhookTelegram(token) {
     }
 
     const daftarPerintah = [
+      { command: 'menu', description: 'Tampilkan tombol menu cepat & Aplikasi Kas' },
       { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
       { command: 'riwayat', description: 'Lihat 10 transaksi kas terbaru' },
       { command: 'cek', description: 'Cek status kas siswa (/cek NIS atau Nama)' },
-      { command: 'rekap', description: 'Rekap kas minggu ini' },
+      { command: 'rekap', description: 'Rekap kas minggu ini & bulan ini' },
       { command: 'belumlunas', description: 'Info tunggakan kas penuh Minggu 1–4 & total belum lunas' },
+      { command: 'keyboard', description: 'Tampilkan tombol keyboard cepat di bawah chat' },
       { command: 'id', description: 'Lihat Chat ID grup/chat ini' },
       { command: 'bantuan', description: 'Panduan perintah bot kas' }
     ];
@@ -344,6 +347,22 @@ function aktifkanWebhookTelegram(token) {
         });
       } catch (e) { /* abaikan */ }
     });
+    if (CONFIG_APP.publicAppUrl) {
+      try {
+        UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setChatMenuButton', {
+          method: 'post',
+          contentType: 'application/json',
+          payload: JSON.stringify({
+            menu_button: {
+              type: 'web_app',
+              text: 'Aplikasi Kas',
+              web_app: { url: CONFIG_APP.publicAppUrl }
+            }
+          }),
+          muteHttpExceptions: true
+        });
+      } catch (e) { /* abaikan */ }
+    }
 
     props.setProperty('TG_WEBHOOK_AKTIF', 'Ya');
     catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF',
@@ -458,6 +477,71 @@ function prosesWebhookTelegram_(e) {
   prosesSatuUpdateTelegram_(upd);
 }
 
+const PETA_TOMBOL_TG_ = {
+  '💰 Saldo Kas': '/saldo',
+  '📋 Riwayat Kas': '/riwayat',
+  '📊 Rekap Kas': '/rekap',
+  '⚠️ Tunggakan M1–M4': '/belumlunas',
+  '🔍 Cek Siswa': '/cek',
+  'ℹ️ Bantuan': '/bantuan',
+  '❌ Tutup Menu': '/tutupmenu'
+};
+
+function petakanTombolTg_(teks) {
+  const s = String(teks || '').trim();
+  return Object.prototype.hasOwnProperty.call(PETA_TOMBOL_TG_, s) ? PETA_TOMBOL_TG_[s] : '';
+}
+
+function buatReplyKeyboardTg_(isGrup, paksaKeyboard) {
+  const urlApp = CONFIG_APP.publicAppUrl || CONFIG_APP.webAppUrl;
+  if (!isGrup) {
+    return {
+      keyboard: [
+        [{ text: '💰 Saldo Kas' }, { text: '📋 Riwayat Kas' }],
+        [{ text: '📊 Rekap Kas' }, { text: '⚠️ Tunggakan M1–M4' }],
+        [{ text: '🔍 Cek Siswa' }, { text: 'ℹ️ Bantuan' }],
+        [{ text: '📱 Buka Aplikasi Kas', web_app: { url: urlApp } }]
+      ],
+      resize_keyboard: true,
+      is_persistent: true,
+      input_field_placeholder: 'Pilih menu atau ketik /cek Nama...'
+    };
+  }
+  if (paksaKeyboard) {
+    return {
+      keyboard: [
+        [{ text: '💰 Saldo Kas' }, { text: '📋 Riwayat Kas' }],
+        [{ text: '📊 Rekap Kas' }, { text: '⚠️ Tunggakan M1–M4' }],
+        [{ text: '🔍 Cek Siswa' }, { text: '❌ Tutup Menu' }]
+      ],
+      resize_keyboard: true,
+      selective: true,
+      input_field_placeholder: 'Pilih menu atau ketik /cek Nama...'
+    };
+  }
+  return {
+    inline_keyboard: [
+      [{ text: '💰 Saldo Kas', callback_data: '/saldo' }, { text: '📋 Riwayat', callback_data: '/riwayat' }],
+      [{ text: '📊 Rekap Kas', callback_data: '/rekap' }, { text: '⚠️ Tunggakan M1–M4', callback_data: '/belumlunas' }],
+      [{ text: '📱 Buka Aplikasi Kas', url: urlApp }]
+    ]
+  };
+}
+
+function jawabCallbackTelegram_(callbackId) {
+  if (SEDANG_UJI_ || !callbackId) return;
+  const botToken = String(PropertiesService.getScriptProperties().getProperty('TG_BOT_TOKEN') || '').trim();
+  if (!botToken) return;
+  try {
+    UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/answerCallbackQuery', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify({ callback_query_id: String(callbackId) }),
+      muteHttpExceptions: true
+    });
+  } catch (e) { /* abaikan */ }
+}
+
 function prosesSatuUpdateTelegram_(upd) {
   const updId = upd && upd.update_id;
   if (updId !== undefined) {
@@ -466,6 +550,30 @@ function prosesSatuUpdateTelegram_(upd) {
     if (cache.get(kUpd)) return;
     cache.put(kUpd, '1', 600);
   }
+
+  if (upd && upd.callback_query) {
+    const cb = upd.callback_query;
+    jawabCallbackTelegram_(cb.id);
+    if (!cb.message || !cb.message.chat || !cb.data) return;
+    const chatId = String(cb.message.chat.id);
+    const isGrup = cb.message.chat.type && cb.message.chat.type !== 'private';
+    try { batasiLaju_('tg_cmd_' + chatId, 25, 60); } catch (err) { return; }
+    const bagian = String(cb.data || '').trim().split(/\s+/);
+    const cmd = bagian[0].toLowerCase().split('@')[0];
+    const arg = bagian.slice(1).join(' ').trim();
+    const balasan = formatBalasanTelegramCepat_(chatId, cmd, arg);
+    if (balasan) {
+      const opsi = { replyMarkup: buatReplyKeyboardTg_(isGrup, false) };
+      if (cb.message.message_thread_id) opsi.threadId = cb.message.message_thread_id;
+      const res = kirimTelegram_(chatId, balasan, opsi);
+      try {
+        CacheService.getScriptCache().put('TG_LAST_LOG',
+          teksTanggal_(new Date()) + ' | ' + cmd + ' (tombol) | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)), 21600);
+      } catch (err) { /* abaikan */ }
+    }
+    return;
+  }
+
   const msg = upd && (upd.message || upd.edited_message || upd.channel_post);
   if (!msg || !msg.chat || !msg.text) return;
   const isAnonAdmin = msg.from && String(msg.from.username || '') === 'GroupAnonymousBot';
@@ -474,18 +582,35 @@ function prosesSatuUpdateTelegram_(upd) {
   const isGrup = msg.chat.type && msg.chat.type !== 'private';
   const raw = String(msg.text || '').trim();
   if (!raw) return;
-  if (isGrup && !raw.startsWith('/')) return;
 
-  try { batasiLaju_('tg_cmd_' + chatId, 20, 60); } catch (err) { return; }
-  const bagian = raw.split(/\s+/);
+  const dariTombol = petakanTombolTg_(raw);
+  if (isGrup && !raw.startsWith('/') && !dariTombol) return;
+
+  try { batasiLaju_('tg_cmd_' + chatId, 25, 60); } catch (err) { return; }
+  const teksProses = dariTombol || raw;
+  const bagian = teksProses.split(/\s+/);
   const cmdMentah = bagian[0].toLowerCase().split('@')[0];
   const cmd = cmdMentah.startsWith('/') ? cmdMentah : ('/' + cmdMentah);
   const arg = bagian.slice(1).join(' ').trim();
+
+  if (cmd === '/tutupmenu') {
+    const opsiTutup = { replyMarkup: { remove_keyboard: true, selective: isGrup } };
+    if (msg.message_id) opsiTutup.replyTo = msg.message_id;
+    if (msg.message_thread_id) opsiTutup.threadId = msg.message_thread_id;
+    kirimTelegram_(chatId, 'Tombol keyboard disembunyikan. Ketik /menu atau /keyboard kapan saja untuk menampilkan kembali.', opsiTutup);
+    return;
+  }
+
   const balasan = formatBalasanTelegramCepat_(chatId, cmd, arg);
   if (balasan) {
     const opsi = {};
     if (msg.message_id) opsi.replyTo = msg.message_id;
     if (msg.message_thread_id) opsi.threadId = msg.message_thread_id;
+    if (cmd === '/keyboard') {
+      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, true);
+    } else if (!isGrup || cmd === '/menu' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/saldo' || cmd === '/belumlunas') {
+      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, false);
+    }
     const res = kirimTelegram_(chatId, balasan, opsi);
     try {
       CacheService.getScriptCache().put('TG_LAST_LOG',
@@ -501,7 +626,7 @@ function versiDataKas_() {
 }
 
 function formatBalasanTelegramCepat_(chatId, cmd, arg) {
-  if (cmd === '/id' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu') {
+  if (cmd === '/id' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu' || cmd === '/keyboard') {
     return formatBalasanTelegram_(chatId, cmd, arg);
   }
   const cache = CacheService.getScriptCache();
@@ -523,17 +648,18 @@ function formatBalasanTelegramCepat_(chatId, cmd, arg) {
 
 function formatBalasanTelegram_(chatId, cmd, arg) {
   const judul = escHtmlTg_(CONFIG_APP.judul);
-  if (cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu') {
+  if (cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu' || cmd === '/keyboard') {
     return [
       '<b>' + judul + ' — Bot Info Kas</b>',
-      'Gunakan perintah berikut untuk mengecek informasi kas kelas:',
+      'Pilih tombol cepat di bawah atau ketik perintah berikut:',
       '',
       '/saldo — Cek saldo kas & status kas saat ini',
       '/riwayat — Lihat 10 transaksi kas terbaru',
-      '/rekap — Ringkasan rekap kas minggu ini',
+      '/rekap — Ringkasan rekap kas minggu & bulan ini',
       '/belumlunas — Info tunggakan penuh Minggu 1–4 & total belum lunas',
       '/cek <i>NIS atau Nama</i> — Cek status & riwayat bayar siswa',
-      'Contoh: <code>/cek 2026001</code> atau <code>/cek Ahmad</code>',
+      'Contoh: <code>/cek 2026001</code> atau <code>/cek Rafano</code>',
+      '/keyboard — Tampilkan tombol keyboard cepat',
       '/id — Tampilkan Chat ID grup/chat ini'
     ].join('\n');
   }

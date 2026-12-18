@@ -2,6 +2,16 @@ const MAX_BODY_BYTES = 64 * 1024;
 const GAS_TIMEOUT_MS = 25_000;
 const DEDUP_TTL_SECONDS = 120;
 
+const REPLY_KEYBOARD_BUTTONS = new Set([
+	"💰 Saldo Kas",
+	"📋 Riwayat Kas",
+	"📊 Rekap Kas",
+	"⚠️ Tunggakan M1–M4",
+	"🔍 Cek Siswa",
+	"ℹ️ Bantuan",
+	"❌ Tutup Menu",
+]);
+
 interface TelegramChat {
 	id: number | string;
 	type?: string;
@@ -18,11 +28,19 @@ interface TelegramMessage {
 	text?: string;
 }
 
+interface TelegramCallbackQuery {
+	id?: string;
+	from?: TelegramUser;
+	message?: TelegramMessage;
+	data?: string;
+}
+
 interface TelegramUpdate {
 	update_id?: number;
 	message?: TelegramMessage;
 	edited_message?: TelegramMessage;
 	channel_post?: TelegramMessage;
+	callback_query?: TelegramCallbackQuery;
 }
 
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
@@ -51,6 +69,24 @@ export function inspectTelegramUpdate(update: TelegramUpdate): {
 	command?: string;
 	chatType?: string;
 } {
+	if (update.callback_query) {
+		const cb = update.callback_query;
+		if (cb.from?.is_bot) {
+			return { shouldForward: false, reason: "bot_callback" };
+		}
+		const data = typeof cb.data === "string" ? cb.data.trim() : "";
+		if (!data) {
+			return { shouldForward: false, reason: "empty_callback" };
+		}
+		const command = data.split(/\s+/, 1)[0]?.toLowerCase() ?? "";
+		return {
+			shouldForward: true,
+			reason: "callback_query",
+			command,
+			chatType: cb.message?.chat?.type ?? "unknown",
+		};
+	}
+
 	const msg = update.message ?? update.edited_message ?? update.channel_post;
 	if (!msg || !msg.chat || msg.chat.id === undefined || msg.chat.id === null) {
 		return { shouldForward: false, reason: "no_message" };
@@ -68,13 +104,14 @@ export function inspectTelegramUpdate(update: TelegramUpdate): {
 
 	const chatType = msg.chat.type ?? "unknown";
 	const isGroup = chatType !== "private";
-	if (isGroup && !text.startsWith("/")) {
+	const isKeyboardButton = REPLY_KEYBOARD_BUTTONS.has(text);
+	if (isGroup && !text.startsWith("/") && !isKeyboardButton) {
 		return { shouldForward: false, reason: "group_non_command", chatType };
 	}
 
 	const firstToken = text.split(/\s+/, 1)[0] ?? "";
-	const command = firstToken.toLowerCase().split("@", 1)[0];
-	return { shouldForward: true, reason: "valid_command", command, chatType };
+	const command = isKeyboardButton ? text : firstToken.toLowerCase().split("@", 1)[0];
+	return { shouldForward: true, reason: isKeyboardButton ? "reply_keyboard" : "valid_command", command, chatType };
 }
 
 async function isDuplicateUpdate(updateId: number): Promise<boolean> {

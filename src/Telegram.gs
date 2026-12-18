@@ -10,10 +10,13 @@ function normChatIdTg_(id) {
 function bacaPengaturanTelegram_() {
   const props = PropertiesService.getScriptProperties();
   const token = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
+  const relayUrl = String(props.getProperty('TG_RELAY_URL') || '').trim();
   return {
     aktif: props.getProperty('TG_AKTIF') === 'Ya',
     tokenTersimpan: !!token,
     webhookAktif: props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya',
+    modeBot: relayUrl ? 'webhook' : 'polling',
+    relayUrl: relayUrl,
     chatId: String(props.getProperty('TG_CHAT_ID') || ''),
     notifBayar: props.getProperty('TG_NOTIF_BAYAR') !== 'Tidak',
     notifPengeluaran: props.getProperty('TG_NOTIF_PENGELUARAN') !== 'Tidak',
@@ -161,6 +164,10 @@ function simpanPengaturanTelegram(token, input) {
     if (tokenBaru && !/^\d{5,15}:[A-Za-z0-9_-]{20,80}$/.test(tokenBaru)) {
       throw new Error('Format Token Bot Telegram tidak valid (contoh format dari @BotFather: 123456789:ABCdef...).');
     }
+    const relayUrl = teksOpsional_(input && input.relayUrl, 'URL Cloudflare Worker', 250);
+    if (relayUrl && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(relayUrl)) {
+      throw new Error('URL Cloudflare Worker harus diawali https:// dan berformat valid.');
+    }
     const notifBayar = (input && input.notifBayar === 'Tidak') ? 'Tidak' : 'Ya';
     const notifPengeluaran = (input && input.notifPengeluaran === 'Tidak') ? 'Tidak' : 'Ya';
     const notifKasKurang = (input && input.notifKasKurang === 'Tidak') ? 'Tidak' : 'Ya';
@@ -168,13 +175,15 @@ function simpanPengaturanTelegram(token, input) {
     const props = PropertiesService.getScriptProperties();
     props.setProperty('TG_AKTIF', aktif);
     props.setProperty('TG_CHAT_ID', chatRaw);
+    props.setProperty('TG_RELAY_URL', relayUrl);
     props.setProperty('TG_NOTIF_BAYAR', notifBayar);
     props.setProperty('TG_NOTIF_PENGELUARAN', notifPengeluaran);
     props.setProperty('TG_NOTIF_KAS_KURANG', notifKasKurang);
     if (tokenBaru) props.setProperty('TG_BOT_TOKEN', tokenBaru);
 
     catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_CONFIG',
-      'Pengaturan Telegram: aktif=' + aktif + ', bayar=' + notifBayar + ', pengeluaran=' + notifPengeluaran + ', kasKurang=' + notifKasKurang +
+      'Pengaturan Telegram: aktif=' + aktif + ', relay=' + (relayUrl ? 'Cloudflare' : 'Polling') +
+      ', bayar=' + notifBayar + ', pengeluaran=' + notifPengeluaran + ', kasKurang=' + notifKasKurang +
       (tokenBaru ? ' (token diperbarui)' : ''));
     return bacaPengaturanTelegram_();
   });
@@ -227,17 +236,48 @@ function aktifkanWebhookTelegram(token) {
     const props = PropertiesService.getScriptProperties();
     const botToken = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
     if (!botToken) throw new Error('Simpan Token Bot Telegram terlebih dahulu.');
+    const relayUrl = String(props.getProperty('TG_RELAY_URL') || '').trim();
 
-    // Hapus webhook lama agar bebas dari error 302 Google Apps Script, lalu jalankan mode polling otomatis tiap 1 menit
-    const rDel = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/deleteWebhook', {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify({ drop_pending_updates: true }),
-      muteHttpExceptions: true
-    });
-    let jDel = null;
-    try { jDel = JSON.parse(rDel.getContentText()); } catch (e) { /* abaikan */ }
-    if (!jDel || !jDel.ok) throw new Error('Gagal mengaktifkan Bot Tanya Kas: ' + ((jDel && jDel.description) || 'cek Token Bot Telegram.'));
+    if (relayUrl) {
+      let rahasia = String(props.getProperty('TG_WEBHOOK_SECRET') || '').trim();
+      if (!rahasia) {
+        rahasia = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
+        props.setProperty('TG_WEBHOOK_SECRET', rahasia);
+      }
+      const rSet = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setWebhook', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({
+          url: relayUrl,
+          secret_token: rahasia,
+          allowed_updates: ['message', 'edited_message', 'channel_post'],
+          drop_pending_updates: true
+        }),
+        muteHttpExceptions: true
+      });
+      let jSet = null;
+      try { jSet = JSON.parse(rSet.getContentText()); } catch (e) { /* abaikan */ }
+      if (!jSet || !jSet.ok) throw new Error('Gagal memasang Webhook Cloudflare: ' + ((jSet && jSet.description) || 'cek URL Worker & Token Bot.'));
+      // Matikan trigger polling 1 menit karena sudah pakai webhook instan
+      ScriptApp.getProjectTriggers().forEach(t => {
+        if (t.getHandlerFunction() === 'pollingTelegram') ScriptApp.deleteTrigger(t);
+      });
+    } else {
+      const rDel = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/deleteWebhook', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ drop_pending_updates: true }),
+        muteHttpExceptions: true
+      });
+      let jDel = null;
+      try { jDel = JSON.parse(rDel.getContentText()); } catch (e) { /* abaikan */ }
+      if (!jDel || !jDel.ok) throw new Error('Gagal mengaktifkan Bot Tanya Kas: ' + ((jDel && jDel.description) || 'cek Token Bot Telegram.'));
+      const adaTrigger = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollingTelegram');
+      if (!adaTrigger) {
+        ScriptApp.newTrigger('pollingTelegram').timeBased().everyMinutes(1).create();
+      }
+      props.deleteProperty('TG_LAST_OFFSET');
+    }
 
     const daftarPerintah = [
       { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
@@ -259,14 +299,23 @@ function aktifkanWebhookTelegram(token) {
       } catch (e) { /* abaikan */ }
     });
 
-    const adaTrigger = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollingTelegram');
-    if (!adaTrigger) {
-      ScriptApp.newTrigger('pollingTelegram').timeBased().everyMinutes(1).create();
-    }
     props.setProperty('TG_WEBHOOK_AKTIF', 'Ya');
-    props.deleteProperty('TG_LAST_OFFSET');
-    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF', 'Mengaktifkan Bot Tanya Kas (aktif terus 24 jam, cek tiap 1 menit)');
+    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF',
+      relayUrl ? 'Mengaktifkan Bot Tanya Kas mode Webhook Instan (Cloudflare Workers)' : 'Mengaktifkan Bot Tanya Kas mode polling 1 menit');
     return bacaPengaturanTelegram_();
+  });
+}
+
+function ambilRahasiaWebhookTelegram(token) {
+  return respon_(() => {
+    cekSesi_(token, ['Admin']);
+    const props = PropertiesService.getScriptProperties();
+    let rahasia = String(props.getProperty('TG_WEBHOOK_SECRET') || '').trim();
+    if (!rahasia) {
+      rahasia = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
+      props.setProperty('TG_WEBHOOK_SECRET', rahasia);
+    }
+    return { secret: rahasia, gasWebhookUrl: CONFIG_APP.webAppUrl + '?tg=' + rahasia };
   });
 }
 
@@ -278,19 +327,27 @@ function cekStatusBotTelegram(token) {
     const botToken = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
     if (!botToken) throw new Error('Token Bot Telegram belum disimpan.');
     const rMe = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/getMe', { method: 'get', muteHttpExceptions: true });
-    let jMe = null;
+    const rWh = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/getWebhookInfo', { method: 'get', muteHttpExceptions: true });
+    let jMe = null, jWh = null;
     try { jMe = JSON.parse(rMe.getContentText()); } catch (e) { /* abaikan */ }
+    try { jWh = JSON.parse(rWh.getContentText()); } catch (e) { /* abaikan */ }
     if (!jMe || !jMe.ok) throw new Error('Token Bot tidak valid: ' + ((jMe && jMe.description) || 'cek ulang token.'));
+    const relayUrl = String(props.getProperty('TG_RELAY_URL') || '').trim();
+    const wh = (jWh && jWh.ok && jWh.result) ? jWh.result : {};
     const triggerAktif = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollingTelegram');
-    const cekTerakhir = CacheService.getScriptCache().get('TG_LAST_POLL') || 'Menunggu siklus 1 menit berikutnya';
+    const cache = CacheService.getScriptCache();
+    const modeLabel = relayUrl
+      ? (wh.url === relayUrl ? 'Webhook Instan (Cloudflare Workers · 1–3 dtk)' : 'Webhook Cloudflare belum terpasang — klik Aktifkan')
+      : (triggerAktif && props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya' ? 'Polling 24 Jam (cek otomatis tiap 1 menit)' : 'Belum aktif — klik Aktifkan Bot Tanya Kas');
     return {
       botUsername: '@' + (jMe.result.username || '-'),
       botNama: jMe.result.first_name || '-',
       bisaBacaGrup: !!jMe.result.can_read_all_group_messages,
-      webhookTerpasang: triggerAktif && props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya',
-      cekTerakhir: cekTerakhir,
-      errorTerakhir: '',
-      logTerakhir: String(props.getProperty('TG_LAST_LOG') || 'Belum ada perintah masuk ke bot.')
+      webhookTerpasang: relayUrl ? (wh.url === relayUrl) : (triggerAktif && props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya'),
+      modeLabel: modeLabel,
+      cekTerakhir: relayUrl ? ('Webhook antrean: ' + Number(wh.pending_update_count || 0)) : (cache.get('TG_LAST_POLL') || 'Menunggu siklus 1 menit'),
+      errorTerakhir: String(wh.last_error_message || ''),
+      logTerakhir: String(cache.get('TG_LAST_LOG') || props.getProperty('TG_LAST_LOG') || 'Belum ada perintah masuk ke bot.')
     };
   });
 }
@@ -378,17 +435,44 @@ function prosesSatuUpdateTelegram_(upd) {
   const cmdMentah = bagian[0].toLowerCase().split('@')[0];
   const cmd = cmdMentah.startsWith('/') ? cmdMentah : ('/' + cmdMentah);
   const arg = bagian.slice(1).join(' ').trim();
-  const balasan = formatBalasanTelegram_(chatId, cmd, arg);
+  const balasan = formatBalasanTelegramCepat_(chatId, cmd, arg);
   if (balasan) {
     const opsi = {};
     if (msg.message_id) opsi.replyTo = msg.message_id;
     if (msg.message_thread_id) opsi.threadId = msg.message_thread_id;
     const res = kirimTelegram_(chatId, balasan, opsi);
     try {
-      PropertiesService.getScriptProperties().setProperty('TG_LAST_LOG',
-        teksTanggal_(new Date()) + ' | ' + cmd + ' | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)));
+      CacheService.getScriptCache().put('TG_LAST_LOG',
+        teksTanggal_(new Date()) + ' | ' + cmd + ' | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)), 21600);
     } catch (err) { /* abaikan */ }
   }
+}
+
+// Cache balasan terikat nomor versi sheet (otomatis segar begitu ada transaksi/iuran baru, nol baca Google Sheets berulang)
+function versiDataKas_() {
+  const v = versiTabel_([SHEETS.TRANSAKSI.nama, SHEETS.IURAN.nama, SHEETS.SISWA.nama, SHEETS.KATEGORI.nama]);
+  return [v[SHEETS.TRANSAKSI.nama], v[SHEETS.IURAN.nama], v[SHEETS.SISWA.nama], v[SHEETS.KATEGORI.nama]].join('|');
+}
+
+function formatBalasanTelegramCepat_(chatId, cmd, arg) {
+  if (cmd === '/id' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu') {
+    return formatBalasanTelegram_(chatId, cmd, arg);
+  }
+  const cache = CacheService.getScriptCache();
+  const kunci = 'TG_RPL_' + cmd + '_' + (cmd === '/cek' ? String(arg || '').trim().toLowerCase().slice(0, 40) : 'all');
+  const versi = versiDataKas_();
+  const tersimpan = cache.get(kunci);
+  if (tersimpan) {
+    try {
+      const o = JSON.parse(tersimpan);
+      if (o && o.v === versi && o.t) return o.t;
+    } catch (e) { /* abaikan */ }
+  }
+  const teks = formatBalasanTelegram_(chatId, cmd, arg);
+  if (teks) {
+    try { cache.put(kunci, JSON.stringify({ v: versi, t: teks }), 300); } catch (e) { /* abaikan */ }
+  }
+  return teks;
 }
 
 function formatBalasanTelegram_(chatId, cmd, arg) {

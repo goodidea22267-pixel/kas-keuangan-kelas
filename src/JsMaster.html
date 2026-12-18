@@ -217,6 +217,7 @@ function isiFormTg() {
   $('tg-aktif').value = tgApp.aktif ? 'Ya' : 'Tidak';
   $('tg-token').value = '';
   $('tg-chat-id').value = tgApp.chatId || '';
+  $('tg-relay-url').value = tgApp.relayUrl || '';
   $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
   $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
   $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
@@ -224,7 +225,7 @@ function isiFormTg() {
   st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
   st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
   const wh = $('tg-status-webhook');
-  wh.textContent = tgApp.webhookAktif ? 'Bot Tanya: Aktif' : 'Bot Tanya: Nonaktif';
+  wh.textContent = tgApp.webhookAktif ? (tgApp.relayUrl ? 'Bot Tanya: Instan (CF)' : 'Bot Tanya: Aktif') : 'Bot Tanya: Nonaktif';
   wh.className = 'badge ' + (tgApp.webhookAktif ? 'badge-sukses' : '');
   $('btn-webhook-tg').textContent = tgApp.webhookAktif ? 'Matikan Bot Tanya Kas' : 'Aktifkan Bot Tanya Kas';
 }
@@ -405,6 +406,7 @@ function inisialisasiMaster() {
       aktif: $('tg-aktif').value,
       botToken: $('tg-token').value.trim(),
       chatId: $('tg-chat-id').value.trim(),
+      relayUrl: $('tg-relay-url').value.trim(),
       notifBayar: $('tg-notif-bayar').checked ? 'Ya' : 'Tidak',
       notifPengeluaran: $('tg-notif-keluar').checked ? 'Ya' : 'Tidak',
       notifKasKurang: $('tg-notif-kurang').checked ? 'Ya' : 'Tidak'
@@ -436,8 +438,9 @@ function inisialisasiMaster() {
       el('div', { class: 'kuitansi-kotak' },
         baris('Nama & Username Bot', res.botNama + ' (' + res.botUsername + ')'),
         baris('Akses Pesan Grup (Privacy Off)', res.bisaBacaGrup ? 'Ya (Aktif)' : 'Belum (jadikan Admin grup atau /setprivacy Disable)'),
-        baris('Mode Bot Tanya Kas (24 Jam)', res.webhookTerpasang ? 'Aktif terus (cek otomatis tiap 1 menit)' : 'Belum aktif — klik Aktifkan Bot Tanya Kas'),
-        baris('Cek Otomatis Terakhir', res.cekTerakhir || '-'),
+        baris('Mode Bot Tanya Kas (24 Jam)', res.modeLabel || (res.webhookTerpasang ? 'Aktif terus' : 'Belum aktif')),
+        baris('Info Cek / Antrean', res.cekTerakhir || '-'),
+        baris('Error Telegram Terakhir', res.errorTerakhir || 'Tidak ada'),
         baris('Perintah Masuk Terakhir', res.logTerakhir)),
       el('div', { class: 'aksi-modal' },
         el('button', { type: 'button', class: 'tombol tombol-utama', onclick: tutupModal }, 'Tutup'))));

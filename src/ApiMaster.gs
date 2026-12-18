@@ -74,6 +74,10 @@ function muatAwal(token) {
       ? bacaTabel_(SHEETS.PENGGUNA, true).filter(u => u.Role === 'Siswa' && String(u.Status || 'Aktif') === 'Aktif').map(penggunaKeKlien_)
       : [];
 
+    const waInfo = (sesi.role === 'Admin' || sesi.role === 'Guru')
+      ? bacaPengaturanWa_()
+      : { aktif: bacaPengaturanWa_().aktif };
+
     return {
       versi: versi,
       user: {
@@ -84,6 +88,7 @@ function muatAwal(token) {
       },
       hariIni: hariIni_(),
       pengaturan: pengaturan,
+      wa: waInfo,
       master: { kategori: kategori, siswa: daftarSiswaMaster, akunSiswa: akunSiswa, namaKategoriIuran: NAMA_KATEGORI_IURAN },
       ringkasan: hitungRingkasanDashboard_(sesi),
       data: { transaksi: halamanTransaksi_(sesi, { jumlah: 25 }) }
@@ -310,14 +315,16 @@ function simpanPengaturan(token, input) {
       props.setProperty('KEWAJIBAN_IURAN', String(kewajibanIuran));
       props.setProperty('BATAS_SALDO_MIN', String(batasSaldoMin));
       props.setProperty('IURAN_TAMBAHAN', String(nominalIuranTambahan));
-      hitungUlangSaldo_();
+      const saldoBaru = hitungUlangSaldo_();
       hitungUlangStatusIuran_(null, null);
       catatAudit_(sesi, 'UBAH', 'Pengaturan', 'CONFIG',
         'Saldo Awal: ' + lama.saldoAwal + ' -> ' + saldoAwal +
         '; Kas Mingguan: ' + lama.kewajibanIuran + ' -> ' + kewajibanIuran +
         '; Batas Min: ' + lama.batasSaldoMin + ' -> ' + batasSaldoMin +
         '; Iuran Tambahan: ' + lama.nominalIuranTambahan + ' -> ' + nominalIuranTambahan);
-      return bacaPengaturan_();
+      const baru = bacaPengaturan_();
+      if (saldoBaru < baru.batasSaldoMin) notifWaKasKurang_(saldoBaru, baru);
+      return baru;
     });
   });
 }

@@ -110,6 +110,9 @@ textarea.input { min-height: 76px; resize: vertical; }
 .form-sebaris { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
 .form-pengaturan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
 .aksi-form-sebaris { display: flex; align-items: flex-end; }
+.grup-cek { display: flex; flex-direction: column; gap: 6px; padding-top: 4px; }
+.cek-label { display: inline-flex; align-items: center; gap: 8px; font-weight: 400; font-size: 13.5px; cursor: pointer; }
+.garis-pisah { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 12px; }
 /* ===== AKHIR BLOK: KOMPONEN ===== */
 
 /* ===== BLOK: LOGIN_DAN_LAYOUT ===== */
@@ -350,7 +353,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <div class="pembungkus-tabel">
               <table class="tabel">
                 <thead>
-                  <tr><th>Siswa</th><th>Kelas</th><th class="rata-kanan">Kurang</th><th>Status</th></tr>
+                  <tr><th>Siswa</th><th>Kelas</th><th class="rata-kanan">Kurang</th><th>Status</th><th>WA</th></tr>
                 </thead>
                 <tbody id="tbody-belum-lunas"></tbody>
               </table>
@@ -436,7 +439,7 @@ textarea.input { min-height: 76px; resize: vertical; }
               <thead>
                 <tr>
                   <th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th class="rata-kanan">Kewajiban</th>
-                  <th class="rata-kanan">Dibayar</th><th class="rata-kanan">Kurang</th><th>Status</th>
+                  <th class="rata-kanan">Dibayar</th><th class="rata-kanan">Kurang</th><th>Status</th><th>WA</th>
                 </tr>
               </thead>
               <tbody id="tbody-rekap-iuran"></tbody>
@@ -708,6 +711,55 @@ textarea.input { min-height: 76px; resize: vertical; }
           </form>
         </div>
 
+        <div id="kartu-pengaturan-wa" class="kartu" data-roles="Admin">
+          <div class="kepala-kartu">
+            <div>
+              <h3>Notifikasi WhatsApp Otomatis (Fonnte)</h3>
+              <p class="redup kecil">Kirim bukti bayar ke siswa, info pengeluaran, dan peringatan kas kurang secara otomatis</p>
+            </div>
+            <span id="wa-status-token" class="badge">Belum diisi</span>
+          </div>
+          <form id="form-pengaturan-wa" novalidate>
+            <div class="form-pengaturan-grid">
+              <div class="medan">
+                <label for="wa-aktif">Status Notifikasi WA Otomatis</label>
+                <select id="wa-aktif" name="aktif" class="input">
+                  <option value="Tidak">Nonaktif</option>
+                  <option value="Ya">Aktif</option>
+                </select>
+              </div>
+              <div class="medan">
+                <label for="wa-token">Token API Fonnte</label>
+                <input id="wa-token" name="tokenFonnte" class="input" type="password" autocomplete="new-password" maxlength="200" placeholder="Isi untuk menyimpan atau mengganti token">
+                <div class="petunjuk">Disimpan aman di server (kosongkan jika tidak ingin mengganti token).</div>
+              </div>
+              <div class="medan">
+                <label for="wa-target">Nomor WA / ID Grup Pemantau</label>
+                <input id="wa-target" name="targetPemantau" class="input" type="text" maxlength="300" placeholder="081234567890, 081298765432">
+                <div class="petunjuk">Penerima info pengeluaran & peringatan saldo kurang (pisahkan koma jika lebih dari satu; mendukung ID grup @g.us).</div>
+              </div>
+              <div class="medan">
+                <label>Momen Pengiriman Otomatis</label>
+                <div class="grup-cek">
+                  <label class="cek-label"><input id="wa-notif-bayar" type="checkbox" checked> Bukti bayar otomatis ke No HP siswa</label>
+                  <label class="cek-label"><input id="wa-notif-keluar" type="checkbox" checked> Info pengeluaran kas ke pemantau/grup</label>
+                  <label class="cek-label"><input id="wa-notif-kurang" type="checkbox" checked> Peringatan saldo kas kurang (iuran tambahan)</label>
+                </div>
+              </div>
+            </div>
+            <div class="baris-aksi">
+              <button type="submit" id="btn-simpan-wa" class="tombol tombol-utama">Simpan Pengaturan WA</button>
+            </div>
+          </form>
+          <div class="garis-pisah">
+            <label for="wa-tes-target" class="teks-tebal kecil">Uji Coba Kirim Pesan WA</label>
+            <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
+              <input id="wa-tes-target" class="input" type="tel" placeholder="Nomor WA tujuan tes, mis. 081234567890">
+              <button type="button" id="btn-tes-wa" class="tombol">Kirim Pesan Tes WA</button>
+            </div>
+          </div>
+        </div>
+
         <div class="kartu">
           <div class="kepala-kartu">
             <div>
@@ -813,7 +865,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, waApp = { aktif: false, tokenTersimpan: false, targetPemantau: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -1194,6 +1246,13 @@ function labelPeriode(p) {
   if (t) return t[1] + ' · Iuran Tambahan';
   return s || '-';
 }
+
+function linkWaMe(hp, pesan) {
+  const digit = String(hp || '').replace(/[^\d]/g, '');
+  if (digit.length < 8 || digit.length > 18) return '';
+  const no = digit.startsWith('0') ? ('62' + digit.slice(1)) : (digit.startsWith('8') ? ('62' + digit) : digit);
+  return 'https://wa.me/' + no + '?text=' + encodeURIComponent(String(pesan || ''));
+}
 const selCsv = v => { let s = String(v === null || v === undefined ? '' : v);
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 
@@ -1344,6 +1403,7 @@ function tampilkanAwal(awal, dariLokal) {
   pengguna = awal.user;
   master = awal.master || {};
   if (awal.pengaturan) pengaturanApp = awal.pengaturan;
+  if (awal.wa) waApp = awal.wa;
   if (awal.hariIni) hariIniServer = awal.hariIni;
   terapkanHakTampilan();
   isiDefaultFilterTanggal();
@@ -1471,13 +1531,21 @@ function renderDashboard(r, dariLokal) {
     kartuBelum.classList.remove('disembunyikan');
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
     } else {
-      tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
-        el('td', { 'data-label': 'Siswa' }, x.NamaSiswa),
-        el('td', { 'data-label': 'Kelas' }, x.Kelas),
-        el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
-        el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+      tb.replaceChildren(...r.belumLunas.map(x => {
+        const pesanIngat = 'Halo ' + x.NamaSiswa + ', pengingat kas kelas untuk periode ' + mingguLbl +
+          '. Kekurangan: ' + rupiah(x.Kurang) + '. Terima kasih.';
+        const urlWa = linkWaMe(x.NoHP, pesanIngat);
+        return el('tr', {},
+          el('td', { 'data-label': 'Siswa' }, x.NamaSiswa),
+          el('td', { 'data-label': 'Kelas' }, x.Kelas),
+          el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+          el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)),
+          el('td', { 'data-label': 'WA' }, urlWa
+            ? el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'WA')
+            : el('span', { class: 'redup kecil' }, '-')));
+      }));
     }
   }
 
@@ -1635,7 +1703,7 @@ async function muatRekapIuran() {
   const mgg = $('rekap-iuran-minggu').value || 'M1';
   const per = bln + '-' + mgg;
   const tb = $('tbody-rekap-iuran');
-  tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
+  tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'memuat' }, 'Memuat rekap…')));
   try {
     const r = await panggil('rekapIuranSiswa', token, per);
     dataRekapIuranTerakhir = r;
@@ -1646,19 +1714,28 @@ async function muatRekapIuran() {
       el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
       el('span', {}, 'Terkumpul: ', el('strong', {}, rupiah(r.totalTerkumpul) + ' / ' + rupiah(r.totalTarget))));
     if (!r.baris.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa aktif.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data siswa aktif.')));
       return;
     }
-    tb.replaceChildren(...r.baris.map(x => el('tr', {},
-      el('td', { 'data-label': 'NIS' }, x.NIS),
-      el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
-      el('td', { 'data-label': 'Kelas' }, x.Kelas),
-      el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
-      el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
-      el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+    const perLbl = labelPeriode(r.periode);
+    tb.replaceChildren(...r.baris.map(x => {
+      const pesanIngat = 'Halo ' + x.NamaSiswa + ', pengingat pembayaran kas kelas periode ' + perLbl +
+        '. Kekurangan: ' + rupiah(x.Kurang) + '. Terima kasih.';
+      const urlWa = x.Status !== 'Lunas' ? linkWaMe(x.NoHP, pesanIngat) : '';
+      return el('tr', {},
+        el('td', { 'data-label': 'NIS' }, x.NIS),
+        el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
+        el('td', { 'data-label': 'Kelas' }, x.Kelas),
+        el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
+        el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
+        el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+        el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)),
+        el('td', { 'data-label': 'WA' }, urlWa
+          ? el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'Ingatkan')
+          : el('span', { class: 'redup kecil' }, '-')));
+    }));
   } catch (e) {
-    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
   }
 }
 
@@ -1667,6 +1744,16 @@ async function bukaKuitansi(idIuran) {
   try {
     const k = await panggil('detailKuitansi', token, idIuran);
     const garis = (lbl, val) => el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, lbl), el('strong', {}, val));
+    const pesanWa = '*' + k.judulAplikasi + ' — Kuitansi Pembayaran*\nNo: ' + k.NoKuitansi +
+      '\nNama: ' + k.NamaSiswa + ' (' + k.Kelas + ')' +
+      '\nPeriode: ' + labelPeriode(k.Periode) +
+      '\nTanggal: ' + k.Tanggal +
+      '\nNominal: ' + rupiah(k.Nominal) +
+      '\nStatus: ' + k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '');
+    const urlWa = linkWaMe(k.NoHP, pesanWa);
+    const tombolAksi = [el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup')];
+    if (urlWa) tombolAksi.push(el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol' }, 'Kirim WA'));
+    tombolAksi.push(el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => cetakKuitansi(k) }, 'Cetak / Simpan PDF'));
     const isi = el('div', {},
       el('div', { class: 'kuitansi-kotak' },
         el('p', { class: 'teks-tebal' }, k.judulAplikasi),
@@ -1680,9 +1767,7 @@ async function bukaKuitansi(idIuran) {
         garis('Status Periode', k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '')),
         garis('Keterangan', k.Keterangan),
         garis('Diterima Oleh', k.NamaPencatat)),
-      el('div', { class: 'aksi-modal' },
-        el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup'),
-        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => cetakKuitansi(k) }, 'Cetak / Simpan PDF')));
+      el('div', { class: 'aksi-modal' }, tombolAksi));
     bukaModal('Kuitansi Pembayaran', isi);
   } catch (e) {
     tutupModal();
@@ -2197,6 +2282,18 @@ function isiFormPengaturan() {
   $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
 }
 
+function isiFormWa() {
+  $('wa-aktif').value = waApp.aktif ? 'Ya' : 'Tidak';
+  $('wa-token').value = '';
+  $('wa-target').value = waApp.targetPemantau || '';
+  $('wa-notif-bayar').checked = waApp.notifBayar !== false;
+  $('wa-notif-keluar').checked = waApp.notifPengeluaran !== false;
+  $('wa-notif-kurang').checked = waApp.notifKasKurang !== false;
+  const st = $('wa-status-token');
+  st.textContent = waApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
+  st.className = 'badge ' + (waApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
+}
+
 function renderPengguna(st, dariLokal) {
   $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' akun';
   const tb = $('tbody-pengguna');
@@ -2316,7 +2413,7 @@ const MENU = {
   siswa: { muat: () => dSiswa.muat() },
   kategori: { muat: () => dKategori.muat() },
   audit: { muat: () => dAudit.muat() },
-  backup: { muat: () => { isiFormPengaturan(); return dBackup.muat(); } },
+  backup: { muat: () => { isiFormPengaturan(); isiFormWa(); return dBackup.muat(); } },
   pengguna: { muat: () => dPengguna.muat() }
 };
 
@@ -2365,6 +2462,31 @@ function inisialisasiMaster() {
       sudahDimuat.iuran = false;
       toast('Pengaturan disimpan, saldo & status iuran diperbarui otomatis.', 'sukses');
     }
+  });
+
+  $('form-pengaturan-wa').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = {
+      aktif: $('wa-aktif').value,
+      tokenFonnte: $('wa-token').value.trim(),
+      targetPemantau: $('wa-target').value.trim(),
+      notifBayar: $('wa-notif-bayar').checked ? 'Ya' : 'Tidak',
+      notifPengeluaran: $('wa-notif-keluar').checked ? 'Ya' : 'Tidak',
+      notifKasKurang: $('wa-notif-kurang').checked ? 'Ya' : 'Tidak'
+    };
+    const res = await denganLoading($('btn-simpan-wa'), 'Menyimpan…', () => panggil('simpanPengaturanWa', token, d));
+    if (res) {
+      waApp = res;
+      isiFormWa();
+      toast('Pengaturan WhatsApp berhasil disimpan.', 'sukses');
+    }
+  });
+
+  $('btn-tes-wa').addEventListener('click', async () => {
+    const tujuan = $('wa-tes-target').value.trim() || ($('wa-target').value.split(',')[0] || '').trim();
+    if (!tujuan) { toast('Isi nomor WhatsApp tujuan tes terlebih dahulu.', 'error'); return; }
+    const res = await denganLoading($('btn-tes-wa'), 'Mengirim…', () => panggil('ujiNotifWa', token, tujuan));
+    if (res) toast(res.pesan || 'Pesan tes WhatsApp terkirim.', 'sukses');
   });
 
   $('btn-backup-manual').addEventListener('click', async () => {

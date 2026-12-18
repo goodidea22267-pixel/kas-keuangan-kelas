@@ -104,7 +104,7 @@ function simpanIuranInternal_(sesi, input) {
     hitungUlangSaldo_();
     catatAudit_(sesi, 'TAMBAH', SHEETS.IURAN.nama, iuran.ID,
       'Catat iuran ' + noKuitansi + ' ' + siswa.NamaSiswa + ' periode ' + periode + ' Rp ' + nominal + ' (otomatis masuk ' + kodeTrx + ')');
-    return Object.assign({}, iuran, {
+    const hasilIuran = Object.assign({}, iuran, {
       Tanggal: tgl,
       Periode: periode,
       ID_Transaksi: trx.ID,
@@ -114,6 +114,12 @@ function simpanIuranInternal_(sesi, input) {
       Kelas: siswa.Kelas,
       NamaPencatat: sesi.nama
     });
+    const wajib = kewajibanUntukPeriode_(periode, bacaPengaturan_());
+    const totalPer = bacaTabel_(SHEETS.IURAN, true)
+      .filter(x => String(x.ID_Siswa) === idSiswa && normPeriode_(x.Periode) === periode)
+      .reduce((acc, x) => acc + (Number(x.Nominal) || 0), 0);
+    notifWaBayarSiswa_(siswa, hasilIuran, wajib, totalPer);
+    return hasilIuran;
   });
 }
 
@@ -168,6 +174,7 @@ function rekapIuranSiswa(token, periode) {
       totalTerkumpul += dibayar;
       return {
         ID_Siswa: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+        NoHP: sesi.role !== 'Siswa' ? (s.NoHP || '') : '',
         Kewajiban: wajib, Dibayar: dibayar, Kurang: kurang, Status: status
       };
     });
@@ -211,6 +218,7 @@ function detailKuitansi(token, idIuran) {
       NamaSiswa: siswa ? siswa.NamaSiswa : '-',
       NIS: siswa ? siswa.NIS : '-',
       Kelas: siswa ? siswa.Kelas : '-',
+      NoHP: siswa ? (siswa.NoHP || '') : '',
       NamaPencatat: petaUser[iuran.DicatatOleh] || '-',
       DicetakPada: teksTanggal_(new Date())
     };
@@ -283,12 +291,18 @@ function simpanTransaksiInternal_(sesi, input, gambarId) {
     const terbaru = bacaTabel_(SHEETS.TRANSAKSI, true).find(x => String(x.ID) === String(trx.ID)) || trx;
     catatAudit_(sesi, 'TAMBAH', SHEETS.TRANSAKSI.nama, trx.ID,
       'Catat ' + jenis + ' ' + kodeTrx + ' (' + kat.NamaKategori + ') Rp ' + nominal + ' - ' + ket.slice(0, 80));
-    return Object.assign({}, terbaru, {
+    const hasilTrx = Object.assign({}, terbaru, {
       Tanggal: tgl,
       SaldoSetelah: Number(terbaru.SaldoSetelah || saldoAkhir),
       NamaKategori: kat.NamaKategori,
       NamaPencatat: sesi.nama
     });
+    if (jenis === 'Pengeluaran') {
+      notifWaPengeluaran_(hasilTrx, kat.NamaKategori, sesi.nama, saldoAkhir);
+      const peng = bacaPengaturan_();
+      if (saldoAkhir < peng.batasSaldoMin) notifWaKasKurang_(saldoAkhir, peng);
+    }
+    return hasilTrx;
   });
 }
 
@@ -398,7 +412,7 @@ function hitungRingkasanDashboard_(sesi) {
       jmlBelumLunas++;
       if (sesi.role !== 'Siswa' && belumLunas.length < 10) {
         belumLunas.push({
-          ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+          ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas, NoHP: s.NoHP || '',
           Dibayar: dibayar, Kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
           Status: dibayar > 0 ? 'Cicil' : 'Belum Bayar'
         });

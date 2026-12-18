@@ -3,6 +3,7 @@ function ujiSistem() { cekPemilik_(); ujiSistem_(); }
 
 function ujiSistem_() {
   const t = alatUji_(), mulai = Date.now();
+  SEDANG_UJI_ = true;
   try {
     ujiTampilan_(t);
     ujiAkun_(t);
@@ -10,10 +11,12 @@ function ujiSistem_() {
     ujiSiswa_(t);
     ujiIuranDanTransaksi_(t);
     ujiAuditDanLaporan_(t);
+    ujiWa_(t);
     ujiUnik_(t);
   } catch (e) {
     t.catat(false, 'Uji berhenti di tengah jalan', e && e.message);
   } finally {
+    SEDANG_UJI_ = false;
     t.bersihkan();
   }
   const gagal = t.hasil.filter(h => !h.ok).length;
@@ -306,6 +309,24 @@ function ujiAuditDanLaporan_(t) {
   t.berhasil('Audit log & laporan: laporan harian Admin', laporanKas(t.admin, { mode: 'harian', tanggal: hariIni_() }));
   t.berhasil('Audit log & laporan: laporan tahunan Admin', laporanKas(t.admin, { mode: 'tahunan', tahun: hariIni_().slice(0, 4) }));
   t.ditolak('Audit log & laporan: Siswa membuka laporan lengkap → ditolak', laporanKas(t.siswa, { mode: 'bulanan' }), /akses/);
+}
+
+function ujiWa_(t) {
+  t.bagian('Notifikasi WA', 'format nomor WA/grup, token tidak pernah bocor ke browser, validasi nomor, hanya Admin yang bisa mengatur WA');
+  t.cek('Notifikasi WA: konversi 08... ke 628... & ID grup utuh', () =>
+    normNomorWa_('0812-3456-7890') === '6281234567890' && normNomorWa_('120363012345678901@g.us') === '120363012345678901@g.us');
+  t.cek('Notifikasi WA: pengaturan ke browser tidak memuat token rahasia', () => {
+    const info = bacaPengaturanWa_();
+    return typeof info.tokenTersimpan === 'boolean' && !Object.prototype.hasOwnProperty.call(info, 'tokenFonnte');
+  });
+  if (t.bendahara) {
+    t.ditolak('Notifikasi WA: Bendahara ubah pengaturan WA → ditolak', simpanPengaturanWa(t.bendahara, { aktif: 'Ya' }), /akses/);
+    t.ditolak('Notifikasi WA: Bendahara kirim tes WA → ditolak', ujiNotifWa(t.bendahara, '081234567890'), /akses/);
+  }
+  if (t.admin) {
+    t.ditolak('Notifikasi WA: nomor pemantau tidak valid → ditolak', simpanPengaturanWa(t.admin, { aktif: 'Ya', targetPemantau: 'abc' }), /tidak valid/);
+    t.ditolak('Notifikasi WA: nomor tes tidak valid → ditolak', ujiNotifWa(t.admin, '123'), /tidak valid/);
+  }
 }
 
 function ujiUnik_(t) {

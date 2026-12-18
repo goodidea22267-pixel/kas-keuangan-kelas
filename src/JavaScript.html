@@ -3,7 +3,7 @@
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, waApp = { aktif: false, tokenTersimpan: false, targetPemantau: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -384,6 +384,13 @@ function labelPeriode(p) {
   if (t) return t[1] + ' · Iuran Tambahan';
   return s || '-';
 }
+
+function linkWaMe(hp, pesan) {
+  const digit = String(hp || '').replace(/[^\d]/g, '');
+  if (digit.length < 8 || digit.length > 18) return '';
+  const no = digit.startsWith('0') ? ('62' + digit.slice(1)) : (digit.startsWith('8') ? ('62' + digit) : digit);
+  return 'https://wa.me/' + no + '?text=' + encodeURIComponent(String(pesan || ''));
+}
 const selCsv = v => { let s = String(v === null || v === undefined ? '' : v);
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
 
@@ -534,6 +541,7 @@ function tampilkanAwal(awal, dariLokal) {
   pengguna = awal.user;
   master = awal.master || {};
   if (awal.pengaturan) pengaturanApp = awal.pengaturan;
+  if (awal.wa) waApp = awal.wa;
   if (awal.hariIni) hariIniServer = awal.hariIni;
   terapkanHakTampilan();
   isiDefaultFilterTanggal();

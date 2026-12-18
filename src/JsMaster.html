@@ -213,6 +213,18 @@ function isiFormPengaturan() {
   $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
 }
 
+function isiFormWa() {
+  $('wa-aktif').value = waApp.aktif ? 'Ya' : 'Tidak';
+  $('wa-token').value = '';
+  $('wa-target').value = waApp.targetPemantau || '';
+  $('wa-notif-bayar').checked = waApp.notifBayar !== false;
+  $('wa-notif-keluar').checked = waApp.notifPengeluaran !== false;
+  $('wa-notif-kurang').checked = waApp.notifKasKurang !== false;
+  const st = $('wa-status-token');
+  st.textContent = waApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
+  st.className = 'badge ' + (waApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
+}
+
 function renderPengguna(st, dariLokal) {
   $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' akun';
   const tb = $('tbody-pengguna');
@@ -332,7 +344,7 @@ const MENU = {
   siswa: { muat: () => dSiswa.muat() },
   kategori: { muat: () => dKategori.muat() },
   audit: { muat: () => dAudit.muat() },
-  backup: { muat: () => { isiFormPengaturan(); return dBackup.muat(); } },
+  backup: { muat: () => { isiFormPengaturan(); isiFormWa(); return dBackup.muat(); } },
   pengguna: { muat: () => dPengguna.muat() }
 };
 
@@ -381,6 +393,31 @@ function inisialisasiMaster() {
       sudahDimuat.iuran = false;
       toast('Pengaturan disimpan, saldo & status iuran diperbarui otomatis.', 'sukses');
     }
+  });
+
+  $('form-pengaturan-wa').addEventListener('submit', async e => {
+    e.preventDefault();
+    const d = {
+      aktif: $('wa-aktif').value,
+      tokenFonnte: $('wa-token').value.trim(),
+      targetPemantau: $('wa-target').value.trim(),
+      notifBayar: $('wa-notif-bayar').checked ? 'Ya' : 'Tidak',
+      notifPengeluaran: $('wa-notif-keluar').checked ? 'Ya' : 'Tidak',
+      notifKasKurang: $('wa-notif-kurang').checked ? 'Ya' : 'Tidak'
+    };
+    const res = await denganLoading($('btn-simpan-wa'), 'Menyimpan…', () => panggil('simpanPengaturanWa', token, d));
+    if (res) {
+      waApp = res;
+      isiFormWa();
+      toast('Pengaturan WhatsApp berhasil disimpan.', 'sukses');
+    }
+  });
+
+  $('btn-tes-wa').addEventListener('click', async () => {
+    const tujuan = $('wa-tes-target').value.trim() || ($('wa-target').value.split(',')[0] || '').trim();
+    if (!tujuan) { toast('Isi nomor WhatsApp tujuan tes terlebih dahulu.', 'error'); return; }
+    const res = await denganLoading($('btn-tes-wa'), 'Mengirim…', () => panggil('ujiNotifWa', token, tujuan));
+    if (res) toast(res.pesan || 'Pesan tes WhatsApp terkirim.', 'sukses');
   });
 
   $('btn-backup-manual').addEventListener('click', async () => {

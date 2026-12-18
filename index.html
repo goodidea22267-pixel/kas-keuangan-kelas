@@ -1346,6 +1346,14 @@ textarea.input { min-height: 76px; resize: vertical; }
                       <div class="petunjuk">Kirim <code>/id</code> ke bot untuk melihat User ID Telegram Anda. Hanya ID ini yang bisa mencatat bayar/pemasukan/pengeluaran lewat Telegram.</div>
                     </div>
                     <div class="medan">
+                      <label for="tg-menu-mode">Tombol Menu Bawah Kiri Telegram (Menu Button)</label>
+                      <select id="tg-menu-mode" name="menuButtonMode" class="input">
+                        <option value="webapp">Buka Aplikasi Kas (Mini App)</option>
+                        <option value="commands">Daftar Perintah Bot (≡ Menu: /input, /bayar, /masuk, /keluar, /hapus)</option>
+                      </select>
+                      <div class="petunjuk">Setelah diubah, klik Simpan lalu Matikan → Aktifkan Bot Tanya Kas.</div>
+                    </div>
+                    <div class="medan">
                       <label for="tg-relay-url">URL Cloudflare Worker (1–3 dtk)</label>
                       <input id="tg-relay-url" name="relayUrl" class="input" type="url" maxlength="250" placeholder="https://kas-telegram-bridge.xxx.workers.dev">
                     </div>
@@ -1537,7 +1545,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', adminIds: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', adminIds: '', menuButtonMode: 'webapp', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -3891,6 +3899,7 @@ function isiFormTg() {
   $('tg-token').value = '';
   $('tg-chat-id').value = tgApp.chatId || '';
   if ($('tg-admin-ids')) $('tg-admin-ids').value = tgApp.adminIds || '';
+  if ($('tg-menu-mode')) $('tg-menu-mode').value = tgApp.menuButtonMode || 'webapp';
   $('tg-relay-url').value = tgApp.relayUrl || '';
   $('tg-webhook-secret').value = '';
   $('tg-webhook-secret').placeholder = tgApp.webhookSecretTersimpan ? 'Tersimpan (kosongkan jika tidak mengganti)' : 'Tempel kunci secret Cloudflare Worker';
@@ -4234,6 +4243,7 @@ function inisialisasiMaster() {
       botToken: $('tg-token').value.trim(),
       chatId: $('tg-chat-id').value.trim(),
       adminIds: $('tg-admin-ids') ? $('tg-admin-ids').value.trim() : '',
+      menuButtonMode: $('tg-menu-mode') ? $('tg-menu-mode').value : 'webapp',
       relayUrl: $('tg-relay-url').value.trim(),
       webhookSecret: $('tg-webhook-secret').value.trim(),
       notifBayar: $('tg-notif-bayar').checked ? 'Ya' : 'Tidak',

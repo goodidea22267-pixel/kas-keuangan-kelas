@@ -26,6 +26,7 @@ function bacaPengaturanTelegram_() {
     relayUrl: relayUrl,
     chatId: String(props.getProperty('TG_CHAT_ID') || ''),
     adminIds: String(props.getProperty('TG_ADMIN_IDS') || ''),
+    menuButtonMode: String(props.getProperty('TG_MENU_MODE') || 'webapp'),
     notifBayar: props.getProperty('TG_NOTIF_BAYAR') !== 'Tidak',
     notifPengeluaran: props.getProperty('TG_NOTIF_PENGELUARAN') !== 'Tidak',
     notifKasKurang: props.getProperty('TG_NOTIF_KAS_KURANG') !== 'Tidak'
@@ -213,6 +214,59 @@ function notifTgKasKurang_(saldoSaatIni, pengaturan) {
   } catch (e) { /* abaikan */ }
 }
 
+function sinkronMenuButtonTelegram_(botToken) {
+  if (SEDANG_UJI_ || !botToken) return;
+  const props = PropertiesService.getScriptProperties();
+  const daftarPerintah = [
+    { command: 'menu', description: 'Tampilkan tombol menu cepat & Aplikasi Kas' },
+    { command: 'input', description: '[Admin] Menu input pembayaran/pemasukan/pengeluaran' },
+    { command: 'bayar', description: '[Admin] Catat bayar siswa (/bayar Nama | Nominal | Periode)' },
+    { command: 'masuk', description: '[Admin] Catat pemasukan (/masuk Nominal | Kategori | Ket)' },
+    { command: 'keluar', description: '[Admin] Catat pengeluaran (/keluar Nominal | Kategori | Ket)' },
+    { command: 'hapus', description: '[Admin] Hapus transaksi/iuran salah (/hapus atau /hapus Kode)' },
+    { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
+    { command: 'tunggakan', description: 'Cek tunggakan siswa (semua / bulan / minggu / nama)' },
+    { command: 'belumlunas', description: 'Info siswa belum lunas & total tunggakan' },
+    { command: 'cek', description: 'Cek status & riwayat bayar siswa (/cek Nama/NIS)' },
+    { command: 'riwayat', description: 'Lihat 10 transaksi kas terbaru' },
+    { command: 'pemasukan', description: 'Lihat ringkasan & daftar pemasukan kas' },
+    { command: 'pengeluaran', description: 'Lihat ringkasan & daftar pengeluaran kas' },
+    { command: 'laporan', description: 'Laporan keuangan lengkap & rekap lunas/belum' },
+    { command: 'rekap', description: 'Rekap kas minggu ini & bulan ini' },
+    { command: 'keyboard', description: 'Tampilkan tombol keyboard cepat di bawah chat' },
+    { command: 'id', description: 'Lihat Chat ID & User ID Telegram Anda' },
+    { command: 'bantuan', description: 'Panduan lengkap perintah bot kas' }
+  ];
+  [{ type: 'default' }, { type: 'all_group_chats' }, { type: 'all_chat_administrators' }].forEach(sc => {
+    try {
+      UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setMyCommands', {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify({ commands: daftarPerintah, scope: sc }),
+        muteHttpExceptions: true
+      });
+    } catch (e) { /* abaikan */ }
+  });
+  const menuMode = String(props.getProperty('TG_MENU_MODE') || 'webapp');
+  try {
+    const payloadMenu = (menuMode === 'commands' || !CONFIG_APP.publicAppUrl)
+      ? { menu_button: { type: 'commands' } }
+      : {
+          menu_button: {
+            type: 'web_app',
+            text: 'Aplikasi Kas',
+            web_app: { url: CONFIG_APP.publicAppUrl }
+          }
+        };
+    UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setChatMenuButton', {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(payloadMenu),
+      muteHttpExceptions: true
+    });
+  } catch (e) { /* abaikan */ }
+}
+
 function simpanPengaturanTelegram(token, input) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
@@ -244,17 +298,21 @@ function simpanPengaturanTelegram(token, input) {
     const notifBayar = (input && input.notifBayar === 'Tidak') ? 'Tidak' : 'Ya';
     const notifPengeluaran = (input && input.notifPengeluaran === 'Tidak') ? 'Tidak' : 'Ya';
     const notifKasKurang = (input && input.notifKasKurang === 'Tidak') ? 'Tidak' : 'Ya';
+    const menuMode = (input && input.menuButtonMode === 'commands') ? 'commands' : 'webapp';
 
     const props = PropertiesService.getScriptProperties();
     props.setProperty('TG_AKTIF', aktif);
     props.setProperty('TG_CHAT_ID', chatRaw);
     props.setProperty('TG_ADMIN_IDS', adminRaw);
+    props.setProperty('TG_MENU_MODE', menuMode);
     props.setProperty('TG_RELAY_URL', relayUrl);
     props.setProperty('TG_NOTIF_BAYAR', notifBayar);
     props.setProperty('TG_NOTIF_PENGELUARAN', notifPengeluaran);
     props.setProperty('TG_NOTIF_KAS_KURANG', notifKasKurang);
     if (tokenBaru) props.setProperty('TG_BOT_TOKEN', tokenBaru);
     if (secretBaru) props.setProperty('TG_WEBHOOK_SECRET', secretBaru);
+    const botTokAktif = tokenBaru || String(props.getProperty('TG_BOT_TOKEN') || '').trim();
+    if (botTokAktif) sinkronMenuButtonTelegram_(botTokAktif);
 
     catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_CONFIG',
       'Pengaturan Telegram: aktif=' + aktif + ', relay=' + (relayUrl ? 'Cloudflare' : 'Polling') +
@@ -393,52 +451,7 @@ function aktifkanWebhookTelegram(token) {
       props.deleteProperty('TG_LAST_OFFSET');
     }
 
-    const daftarPerintah = [
-      { command: 'menu', description: 'Tampilkan tombol menu cepat & Aplikasi Kas' },
-      { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
-      { command: 'tunggakan', description: 'Cek tunggakan siswa (semua / bulan / minggu / nama)' },
-      { command: 'belumlunas', description: 'Info siswa belum lunas & total tunggakan' },
-      { command: 'cek', description: 'Cek status & riwayat bayar siswa (/cek Nama/NIS)' },
-      { command: 'riwayat', description: 'Lihat 10 transaksi kas terbaru' },
-      { command: 'pemasukan', description: 'Lihat ringkasan & daftar pemasukan kas' },
-      { command: 'pengeluaran', description: 'Lihat ringkasan & daftar pengeluaran kas' },
-      { command: 'laporan', description: 'Laporan keuangan lengkap & rekap lunas/belum' },
-      { command: 'rekap', description: 'Rekap kas minggu ini & bulan ini' },
-      { command: 'input', description: '[Admin] Menu input pembayaran/pemasukan/pengeluaran' },
-      { command: 'bayar', description: '[Admin] Catat bayar siswa (/bayar Nama | Nominal | Periode)' },
-      { command: 'masuk', description: '[Admin] Catat pemasukan (/masuk Nominal | Kategori | Ket)' },
-      { command: 'keluar', description: '[Admin] Catat pengeluaran (/keluar Nominal | Kategori | Ket)' },
-      { command: 'hapus', description: '[Admin] Hapus transaksi/iuran salah (/hapus atau /hapus Kode)' },
-      { command: 'keyboard', description: 'Tampilkan tombol keyboard cepat di bawah chat' },
-      { command: 'id', description: 'Lihat Chat ID & User ID Telegram Anda' },
-      { command: 'bantuan', description: 'Panduan lengkap perintah bot kas' }
-    ];
-    [{ type: 'default' }, { type: 'all_group_chats' }, { type: 'all_chat_administrators' }].forEach(sc => {
-      try {
-        UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setMyCommands', {
-          method: 'post',
-          contentType: 'application/json',
-          payload: JSON.stringify({ commands: daftarPerintah, scope: sc }),
-          muteHttpExceptions: true
-        });
-      } catch (e) { /* abaikan */ }
-    });
-    if (CONFIG_APP.publicAppUrl) {
-      try {
-        UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setChatMenuButton', {
-          method: 'post',
-          contentType: 'application/json',
-          payload: JSON.stringify({
-            menu_button: {
-              type: 'web_app',
-              text: 'Aplikasi Kas',
-              web_app: { url: CONFIG_APP.publicAppUrl }
-            }
-          }),
-          muteHttpExceptions: true
-        });
-      } catch (e) { /* abaikan */ }
-    }
+    sinkronMenuButtonTelegram_(botToken);
 
     props.setProperty('TG_WEBHOOK_AKTIF', 'Ya');
     catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF',
@@ -578,22 +591,22 @@ function petakanTombolTg_(teks) {
   return Object.prototype.hasOwnProperty.call(PETA_TOMBOL_TG_, s) ? PETA_TOMBOL_TG_[s] : '';
 }
 
-function buatReplyKeyboardTg_(isGrup, paksaKeyboard, isAdmin) {
+function buatReplyKeyboardTg_(isGrup, paksaKeyboard) {
   const urlApp = CONFIG_APP.publicAppUrl || CONFIG_APP.webAppUrl;
   if (!isGrup) {
-    const rows = [
-      [{ text: '💰 Saldo Kas' }, { text: '⚠️ Tunggakan' }],
-      [{ text: '📈 Pemasukan' }, { text: '📉 Pengeluaran' }],
-      [{ text: '📋 Riwayat Kas' }, { text: '📑 Laporan Kas' }],
-      [{ text: '🔍 Cek Siswa' }, { text: 'ℹ️ Bantuan' }]
-    ];
-    if (isAdmin) rows.push([{ text: '➕ Input Admin' }]);
-    rows.push([{ text: '📱 Buka Aplikasi Kas', web_app: { url: urlApp } }]);
     return {
-      keyboard: rows,
+      keyboard: [
+        [{ text: '💰 Saldo Kas' }, { text: '⚠️ Tunggakan' }],
+        [{ text: '📈 Pemasukan' }, { text: '📉 Pengeluaran' }],
+        [{ text: '📋 Riwayat Kas' }, { text: '📑 Laporan Kas' }],
+        [{ text: '💵 Catat Bayar Siswa' }, { text: '➕ Input Admin' }],
+        [{ text: '📈 Catat Pemasukan' }, { text: '📉 Catat Pengeluaran' }],
+        [{ text: '🗑️ Hapus Data' }, { text: '🔍 Cek Siswa' }],
+        [{ text: 'ℹ️ Bantuan' }, { text: '📱 Buka Aplikasi Kas', web_app: { url: urlApp } }]
+      ],
       resize_keyboard: true,
       is_persistent: true,
-      input_field_placeholder: 'Pilih menu atau ketik /cek Nama...'
+      input_field_placeholder: 'Pilih tombol menu atau ketik /cek Nama...'
     };
   }
   if (paksaKeyboard) {
@@ -602,6 +615,7 @@ function buatReplyKeyboardTg_(isGrup, paksaKeyboard, isAdmin) {
         [{ text: '💰 Saldo Kas' }, { text: '⚠️ Tunggakan' }],
         [{ text: '📈 Pemasukan' }, { text: '📉 Pengeluaran' }],
         [{ text: '📋 Riwayat Kas' }, { text: '📑 Laporan Kas' }],
+        [{ text: '➕ Input Admin' }, { text: '🗑️ Hapus Data' }],
         [{ text: '🔍 Cek Siswa' }, { text: '❌ Tutup Menu' }]
       ],
       resize_keyboard: true,
@@ -614,7 +628,9 @@ function buatReplyKeyboardTg_(isGrup, paksaKeyboard, isAdmin) {
       [{ text: '💰 Saldo Kas', callback_data: '/saldo' }, { text: '⚠️ Tunggakan', callback_data: '/tunggakan' }],
       [{ text: '📈 Pemasukan', callback_data: '/pemasukan' }, { text: '📉 Pengeluaran', callback_data: '/pengeluaran' }],
       [{ text: '📋 Riwayat', callback_data: '/riwayat' }, { text: '📑 Laporan', callback_data: '/laporan' }],
-      [{ text: '➕ Input Admin', callback_data: '/input' }, { text: '📱 Aplikasi Kas', url: urlApp }]
+      [{ text: '💵 Catat Bayar', callback_data: '/bayar' }, { text: '📈 Catat Masuk', callback_data: '/masuk' }],
+      [{ text: '📉 Catat Keluar', callback_data: '/keluar' }, { text: '🗑️ Hapus Data', callback_data: '/hapus' }],
+      [{ text: '➕ Menu Input Admin', callback_data: '/input' }, { text: '📱 Aplikasi Kas', url: urlApp }]
     ]
   };
 }

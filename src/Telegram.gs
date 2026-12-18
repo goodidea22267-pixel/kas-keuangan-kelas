@@ -11,9 +11,11 @@ function bacaPengaturanTelegram_() {
   const props = PropertiesService.getScriptProperties();
   const token = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
   const relayUrl = String(props.getProperty('TG_RELAY_URL') || '').trim();
+  const secret = String(props.getProperty('TG_WEBHOOK_SECRET') || '').trim();
   return {
     aktif: props.getProperty('TG_AKTIF') === 'Ya',
     tokenTersimpan: !!token,
+    webhookSecretTersimpan: !!secret,
     webhookAktif: props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya',
     modeBot: relayUrl ? 'webhook' : 'polling',
     relayUrl: relayUrl,
@@ -168,6 +170,10 @@ function simpanPengaturanTelegram(token, input) {
     if (relayUrl && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(\/[^\s]*)?$/i.test(relayUrl)) {
       throw new Error('URL Cloudflare Worker harus diawali https:// dan berformat valid.');
     }
+    const secretBaru = teksOpsional_(input && input.webhookSecret, 'Kunci Secret Webhook', 128);
+    if (secretBaru && !/^[A-Za-z0-9_-]{16,128}$/.test(secretBaru)) {
+      throw new Error('Kunci Secret Webhook harus 16–128 karakter (huruf, angka, _ atau -).');
+    }
     const notifBayar = (input && input.notifBayar === 'Tidak') ? 'Tidak' : 'Ya';
     const notifPengeluaran = (input && input.notifPengeluaran === 'Tidak') ? 'Tidak' : 'Ya';
     const notifKasKurang = (input && input.notifKasKurang === 'Tidak') ? 'Tidak' : 'Ya';
@@ -180,11 +186,12 @@ function simpanPengaturanTelegram(token, input) {
     props.setProperty('TG_NOTIF_PENGELUARAN', notifPengeluaran);
     props.setProperty('TG_NOTIF_KAS_KURANG', notifKasKurang);
     if (tokenBaru) props.setProperty('TG_BOT_TOKEN', tokenBaru);
+    if (secretBaru) props.setProperty('TG_WEBHOOK_SECRET', secretBaru);
 
     catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_CONFIG',
       'Pengaturan Telegram: aktif=' + aktif + ', relay=' + (relayUrl ? 'Cloudflare' : 'Polling') +
       ', bayar=' + notifBayar + ', pengeluaran=' + notifPengeluaran + ', kasKurang=' + notifKasKurang +
-      (tokenBaru ? ' (token diperbarui)' : ''));
+      (tokenBaru ? ' (token diperbarui)' : '') + (secretBaru ? ' (secret webhook diperbarui)' : ''));
     return bacaPengaturanTelegram_();
   });
 }

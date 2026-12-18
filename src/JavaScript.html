@@ -3,7 +3,7 @@
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();

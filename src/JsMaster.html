@@ -218,6 +218,8 @@ function isiFormTg() {
   $('tg-token').value = '';
   $('tg-chat-id').value = tgApp.chatId || '';
   $('tg-relay-url').value = tgApp.relayUrl || '';
+  $('tg-webhook-secret').value = '';
+  $('tg-webhook-secret').placeholder = tgApp.webhookSecretTersimpan ? 'Tersimpan (kosongkan jika tidak mengganti)' : 'Tempel kunci secret Cloudflare Worker';
   $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
   $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
   $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
@@ -407,6 +409,7 @@ function inisialisasiMaster() {
       botToken: $('tg-token').value.trim(),
       chatId: $('tg-chat-id').value.trim(),
       relayUrl: $('tg-relay-url').value.trim(),
+      webhookSecret: $('tg-webhook-secret').value.trim(),
       notifBayar: $('tg-notif-bayar').checked ? 'Ya' : 'Tidak',
       notifPengeluaran: $('tg-notif-keluar').checked ? 'Ya' : 'Tidak',
       notifKasKurang: $('tg-notif-kurang').checked ? 'Ya' : 'Tidak'

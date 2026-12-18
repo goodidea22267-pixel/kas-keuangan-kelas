@@ -3,3 +3,8 @@ creds.json
 .uji-kode
 src/UjiKode.gs
 web-tiu-numerik/
+telegram-bridge/node_modules/
+telegram-bridge/.dev.vars
+telegram-bridge/.cloudflare/
+telegram-bridge/.secrets.json
+telegram-bridge/.secrets.env

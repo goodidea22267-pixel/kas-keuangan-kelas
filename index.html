@@ -864,6 +864,11 @@ textarea.input { min-height: 76px; resize: vertical; }
                 <div class="petunjuk">Isi URL Worker untuk mode Webhook instan 1–3 detik. Kosongkan untuk mode polling otomatis 1 menit.</div>
               </div>
               <div class="medan">
+                <label for="tg-webhook-secret">Kunci Secret Webhook Cloudflare (Opsional)</label>
+                <input id="tg-webhook-secret" name="webhookSecret" class="input" type="password" autocomplete="new-password" maxlength="128" placeholder="Kosongkan jika tidak mengubah kunci">
+                <div class="petunjuk">Disimpan aman di server agar cocok dengan Cloudflare Worker (kosongkan jika tidak mengganti).</div>
+              </div>
+              <div class="medan">
                 <label>Momen Pengiriman Otomatis</label>
                 <div class="grup-cek">
                   <label class="cek-label"><input id="tg-notif-bayar" type="checkbox" checked> Bukti bayar kas mingguan / iuran tambahan</label>
@@ -994,7 +999,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -2419,6 +2424,8 @@ function isiFormTg() {
   $('tg-token').value = '';
   $('tg-chat-id').value = tgApp.chatId || '';
   $('tg-relay-url').value = tgApp.relayUrl || '';
+  $('tg-webhook-secret').value = '';
+  $('tg-webhook-secret').placeholder = tgApp.webhookSecretTersimpan ? 'Tersimpan (kosongkan jika tidak mengganti)' : 'Tempel kunci secret Cloudflare Worker';
   $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
   $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
   $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
@@ -2608,6 +2615,7 @@ function inisialisasiMaster() {
       botToken: $('tg-token').value.trim(),
       chatId: $('tg-chat-id').value.trim(),
       relayUrl: $('tg-relay-url').value.trim(),
+      webhookSecret: $('tg-webhook-secret').value.trim(),
       notifBayar: $('tg-notif-bayar').checked ? 'Ya' : 'Tidak',
       notifPengeluaran: $('tg-notif-keluar').checked ? 'Ya' : 'Tidak',
       notifKasKurang: $('tg-notif-kurang').checked ? 'Ya' : 'Tidak'

@@ -605,6 +605,11 @@
                 <div class="petunjuk">Isi URL Worker untuk mode Webhook instan 1–3 detik. Kosongkan untuk mode polling otomatis 1 menit.</div>
               </div>
               <div class="medan">
+                <label for="tg-webhook-secret">Kunci Secret Webhook Cloudflare (Opsional)</label>
+                <input id="tg-webhook-secret" name="webhookSecret" class="input" type="password" autocomplete="new-password" maxlength="128" placeholder="Kosongkan jika tidak mengubah kunci">
+                <div class="petunjuk">Disimpan aman di server agar cocok dengan Cloudflare Worker (kosongkan jika tidak mengganti).</div>
+              </div>
+              <div class="medan">
                 <label>Momen Pengiriman Otomatis</label>
                 <div class="grup-cek">
                   <label class="cek-label"><input id="tg-notif-bayar" type="checkbox" checked> Bukti bayar kas mingguan / iuran tambahan</label>

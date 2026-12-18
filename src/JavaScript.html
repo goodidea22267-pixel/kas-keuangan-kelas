@@ -521,18 +521,22 @@ function inisialNama(nama) {
 
 function terapkanHakTampilan() {
   if (!pengguna) return;
-  const ini = inisialNama(pengguna.nama || pengguna.role);
+  const bersama = String(pengguna.username || '').toLowerCase() === 'gurusiswa';
+  const labelPeran = bersama ? 'Guru & Siswa' : pengguna.role;
+  const ini = bersama ? 'GS' : inisialNama(pengguna.nama || pengguna.role);
   $('info-nama').textContent = pengguna.nama;
-  $('info-peran').textContent = pengguna.role;
-  $('info-peran-hp').textContent = pengguna.role;
+  $('info-peran').textContent = labelPeran;
+  $('info-peran-hp').textContent = labelPeran;
   $('avatar-atas').textContent = ini;
   $('hero-avatar').textContent = ini;
-  $('nama-profil-atas').textContent = pengguna.role;
-  $('hero-peran').textContent = pengguna.role;
+  $('nama-profil-atas').textContent = labelPeran;
+  $('hero-peran').textContent = labelPeran;
   document.querySelectorAll('[data-roles]').forEach(e => {
     const roles = e.dataset.roles.split(',').map(s => s.trim());
     e.classList.toggle('disembunyikan', !roles.includes(pengguna.role));
   });
+  $('btn-ganti-pw').classList.toggle('disembunyikan', bersama);
+  $('btn-ganti-pw-hp').classList.toggle('disembunyikan', bersama);
 }
 
 function bukaSheetLainnya() {

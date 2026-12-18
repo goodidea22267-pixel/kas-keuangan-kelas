@@ -71,6 +71,7 @@ function validasiPassword_(password, username) {
   return p;
 }
 
+const USERNAME_AKUN_BERSAMA_ = 'gurusiswa';
 const SESI_MAKS_MS_ = 7 * 24 * 3600 * 1000;
 function versiGagal_() { return PropertiesService.getScriptProperties().getProperty('VERSI_GAGAL') || '1'; }
 function versiSesi_() { return PropertiesService.getScriptProperties().getProperty('VERSI_SESI') || '1'; }
@@ -90,7 +91,7 @@ function cekSesi_(token, roles) {
     throw e;
   }
   cache.put('SESS_' + token, json, SESSION_DURATION_SEC);
-  batasiLaju_('aksi_' + sesi.id, 300, 60);
+  batasiLaju_('aksi_' + sesi.id, String(sesi.username || '').toLowerCase() === USERNAME_AKUN_BERSAMA_ ? 1200 : 300, 60);
   if (roles && roles.indexOf(sesi.role) === -1) throw new Error('Anda tidak memiliki akses ke fitur ini.');
   return sesi;
 }
@@ -133,6 +134,9 @@ function keluar(token) {
 function gantiPasswordSaya(token, lama, baru) {
   return respon_(() => {
     const sesi = cekSesi_(token, null);
+    if (String(sesi.username || '').toLowerCase() === USERNAME_AKUN_BERSAMA_) {
+      throw new Error('Password akun bersama Guru & Siswa dikunci. Hanya Admin yang dapat mengubahnya di Kelola Pengguna.');
+    }
     batasiLaju_('gantipw_' + sesi.id, 5, 300);
     const u = bacaTabel_(SHEETS.PENGGUNA, false).find(x => String(x.ID) === sesi.id);
     if (!u || !cocokPassword_(String(lama || ''), u.Password)) throw new Error('Password lama salah.');
@@ -214,6 +218,36 @@ function resetPasswordPengguna(token, id, baru) {
       ubahBaris_(SHEETS.PENGGUNA, targetId, { Password: hashPassword_(pw) });
       catatAudit_(sesi, 'UBAH', SHEETS.PENGGUNA.nama, targetId, 'Reset password akun ' + u.Username);
       return true;
+    });
+  });
+}
+
+function buatAkunBersamaGuruSiswa(token, input) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin']);
+    const pwInput = String((input && input.password) || '').trim();
+    const pw = pwInput
+      ? validasiPassword_(pwInput, USERNAME_AKUN_BERSAMA_)
+      : ('kaskelas' + String(Math.floor(1000 + Math.random() * 9000)));
+    return denganKunci_(() => {
+      const semua = bacaTabel_(SHEETS.PENGGUNA, false);
+      const lama = semua.find(r => String(r.Username).toLowerCase() === USERNAME_AKUN_BERSAMA_);
+      const dataAkun = {
+        Username: USERNAME_AKUN_BERSAMA_,
+        Password: hashPassword_(pw),
+        NamaLengkap: 'Guru & Siswa (Pantau Kas)',
+        Role: 'Guru',
+        Status: 'Aktif'
+      };
+      let hasil;
+      if (lama) {
+        hasil = ubahBaris_(SHEETS.PENGGUNA, String(lama.ID), dataAkun);
+        catatAudit_(sesi, 'UBAH', SHEETS.PENGGUNA.nama, String(lama.ID), 'Memperbarui akun bersama Guru & Siswa (' + USERNAME_AKUN_BERSAMA_ + ')');
+      } else {
+        hasil = tambahBaris_(SHEETS.PENGGUNA, dataAkun);
+        catatAudit_(sesi, 'TAMBAH', SHEETS.PENGGUNA.nama, String(hasil.ID), 'Membuat akun bersama Guru & Siswa (' + USERNAME_AKUN_BERSAMA_ + ')');
+      }
+      return { akun: penggunaKeKlien_(hasil), username: USERNAME_AKUN_BERSAMA_, password: pw };
     });
   });
 }

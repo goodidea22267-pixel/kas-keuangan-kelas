@@ -174,6 +174,7 @@ function ujiAkun_(t) {
     keluar(r2.data.token);
     t.ditolak('Sesudah Keluar → sesi tidak berlaku lagi', muatAwal(r2.data.token), /Sesi berakhir/);
   }
+  if (t.guru) t.ditolak('Login & akun: non-Admin buat akun bersama → ditolak', buatAkunBersamaGuruSiswa(t.guru, {}), /akses/);
 }
 
 function ujiKategori_(t) {

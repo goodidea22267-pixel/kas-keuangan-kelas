@@ -1254,6 +1254,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <p class="redup kecil">Kelola akun login untuk Admin, Guru, Bendahara, dan Siswa</p>
           </div>
           <div class="baris-aksi">
+            <button type="button" id="btn-akun-bersama" class="tombol" data-roles="Admin">Akun Bersama Guru & Siswa</button>
             <button type="button" id="btn-tambah-pengguna" class="tombol tombol-utama" data-roles="Admin">Tambah Pengguna</button>
           </div>
         </div>
@@ -1852,18 +1853,22 @@ function inisialNama(nama) {
 
 function terapkanHakTampilan() {
   if (!pengguna) return;
-  const ini = inisialNama(pengguna.nama || pengguna.role);
+  const bersama = String(pengguna.username || '').toLowerCase() === 'gurusiswa';
+  const labelPeran = bersama ? 'Guru & Siswa' : pengguna.role;
+  const ini = bersama ? 'GS' : inisialNama(pengguna.nama || pengguna.role);
   $('info-nama').textContent = pengguna.nama;
-  $('info-peran').textContent = pengguna.role;
-  $('info-peran-hp').textContent = pengguna.role;
+  $('info-peran').textContent = labelPeran;
+  $('info-peran-hp').textContent = labelPeran;
   $('avatar-atas').textContent = ini;
   $('hero-avatar').textContent = ini;
-  $('nama-profil-atas').textContent = pengguna.role;
-  $('hero-peran').textContent = pengguna.role;
+  $('nama-profil-atas').textContent = labelPeran;
+  $('hero-peran').textContent = labelPeran;
   document.querySelectorAll('[data-roles]').forEach(e => {
     const roles = e.dataset.roles.split(',').map(s => s.trim());
     e.classList.toggle('disembunyikan', !roles.includes(pengguna.role));
   });
+  $('btn-ganti-pw').classList.toggle('disembunyikan', bersama);
+  $('btn-ganti-pw-hp').classList.toggle('disembunyikan', bersama);
 }
 
 function bukaSheetLainnya() {
@@ -3323,6 +3328,53 @@ function bukaDetailPengguna(o) {
   bukaModalDetail(hero, bawah);
 }
 
+function bukaFormAkunBersama() {
+  const inpPw = buatInputPassword('password', false);
+  inpPw.input.placeholder = 'Kosongkan untuk password acak (contoh: kaskelas4821)';
+  const f = el('form', {},
+    el('p', { class: 'redup kecil' }, 'Satu akun bersama (username: gurusiswa) untuk seluruh Guru & Siswa agar bisa memantau seluruh data kas (Dashboard, Tunggakan M1–M4, Iuran, Transaksi & Nota, Laporan PDF, Data Siswa, Kategori, Audit Log, dan Riwayat Backup) secara hanya-baca.'),
+    el('div', { class: 'ringkas-baris' },
+      el('span', {}, 'Username: ', el('strong', {}, 'gurusiswa')),
+      el('span', {}, 'Akses: ', el('strong', {}, 'Lihat Semua (Hanya-Baca)'))),
+    el('div', { class: 'medan' }, el('label', {}, 'Password Bersama (Opsional)'), inpPw.bungkus,
+      el('div', { class: 'petunjuk' }, 'Minimal 8 karakter (huruf & angka), atau kosongkan agar dibuatkan otomatis. Guru/Siswa tidak dapat mengganti password ini.')),
+    el('div', { class: 'aksi-modal' },
+      el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Batal'),
+      el('button', { type: 'submit', class: 'tombol tombol-utama' }, 'Buat / Perbarui Akun')));
+  f.addEventListener('submit', async e => {
+    e.preventDefault();
+    const pwVal = inpPw.input.value.trim();
+    if (pwVal && pwVal.length < 8) { toast('Password minimal 8 karakter (huruf dan angka).', 'error'); return; }
+    const btn = f.querySelector('[type=submit]');
+    const res = await denganLoading(btn, 'Menyimpan…', () => panggil('buatAkunBersamaGuruSiswa', token, { password: pwVal }));
+    if (!res) return;
+    if (dPengguna) dPengguna.segarkan();
+    const linkApp = location.href.split('#')[0].split('?')[0];
+    const teksBagi = 'Info Login Pantau Kas Kelas (Untuk Guru & Siswa)\n' +
+      'Link Aplikasi: ' + linkApp + '\n' +
+      'Username: ' + res.username + '\n' +
+      'Password: ' + res.password + '\n' +
+      '(Mode hanya-lihat seluruh data kas, tunggakan M1–M4, bukti nota, dan laporan)';
+    const isiJadi = el('div', {},
+      el('p', { class: 'redup kecil' }, 'Akun bersama Guru & Siswa sudah aktif! Bagikan info login berikut ke grup kelas:'),
+      el('div', { class: 'kuitansi-kotak' },
+        el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, 'Username'), el('strong', {}, res.username)),
+        el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, 'Password'), el('strong', {}, res.password)),
+        el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, 'Hak Akses'), el('strong', {}, 'Lihat Semua (Hanya-Baca)'))),
+      el('div', { class: 'aksi-modal' },
+        el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup'),
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(teksBagi).then(() => toast('Info login berhasil disalin — siap ditempel ke grup!', 'sukses')).catch(() => toast('Salin manual dari kotak di atas.', 'error'));
+          } else {
+            toast('Salin username & password dari kotak di atas.', 'sukses');
+          }
+        } }, 'Salin Info untuk Grup Kelas')));
+    bukaModal('Akun Bersama Guru & Siswa Siap!', isiJadi);
+  });
+  bukaModal('Akun Bersama Guru & Siswa', f);
+}
+
 function bukaFormPengguna(o, isian, galat) {
   const v = isian || o || {};
   const selRole = el('select', { class: 'input', name: 'Role', required: '' },
@@ -3480,6 +3532,7 @@ function inisialisasiMaster() {
       renderPengguna(dPengguna.st, false);
     });
   });
+  $('btn-akun-bersama').addEventListener('click', bukaFormAkunBersama);
   $('btn-tambah-pengguna').addEventListener('click', () => bukaFormPengguna());
 
   pasangValidasi($('form-pengaturan'), '');

@@ -256,7 +256,7 @@ function doPost(e) {
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
       'simpanPengaturanTelegram', 'ujiNotifTelegram', 'kirimInfoTunggakanTelegram', 'ambilChatIdTelegram',
       'aktifkanWebhookTelegram', 'nonaktifkanWebhookTelegram', 'cekStatusBotTelegram', 'ambilRahasiaWebhookTelegram',
-      'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna'
+      'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna', 'buatAkunBersamaGuruSiswa'
     ];
     const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : null;
     const fn = body && typeof body.fn === 'string' ? body.fn : '';

@@ -322,7 +322,7 @@ textarea.input { min-height: 76px; resize: vertical; }
   .btn-profil { padding: 3px 8px 3px 3px; }
   .layout { display: block; padding-top: 56px; padding-left: 0; }
   .sidebar { display: none; }
-  .area-konten { padding: 12px 12px calc(82px + env(safe-area-inset-bottom)); max-width: 100%; }
+  .area-konten { padding: 12px 12px calc(24px + env(safe-area-inset-bottom)); max-width: 100%; }
 
   .sub-kepala-hp { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 0 2px; }
   .sub-kepala-hp strong { display: block; font-size: 14.5px; color: var(--hijau-gelap); }
@@ -344,8 +344,8 @@ textarea.input { min-height: 76px; resize: vertical; }
   .strip-nav-hp {
     display: flex; align-items: center; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch;
     background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-    padding: 10px 8px; margin: -14px 4px 14px; position: relative; z-index: 5;
-    box-shadow: 0 6px 18px rgba(11, 110, 117, 0.08);
+    padding: 10px 8px; margin: -14px 4px 14px; position: sticky; top: 60px; z-index: 30;
+    box-shadow: 0 6px 18px rgba(11, 110, 117, 0.1);
   }
   .strip-nav-hp::-webkit-scrollbar { display: none; }
   .nav-hp-item {
@@ -382,9 +382,7 @@ textarea.input { min-height: 76px; resize: vertical; }
   .modal { padding: 0; align-items: flex-end; }
   .kotak-modal { max-width: 100%; max-height: 92vh; border-radius: 16px 16px 0 0; }
   .toast { top: calc(64px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: none; }
-  .tab-bar-hp { display: flex; position: fixed; left: 0; right: 0; bottom: 0; height: calc(62px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--border); z-index: 35; }
-  .tab-hp { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 0; background: transparent; color: var(--teks-redup); font: 11px var(--font); cursor: pointer; }
-  .tab-hp.aktif { color: var(--primary); font-weight: 700; }
+  .tab-bar-hp { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
@@ -549,13 +547,16 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div id="hero-preview-hp" class="hero-preview-hp disembunyikan"></div>
       </section>
 
-      <nav class="strip-nav-hp" aria-label="Menu cepat HP">
+      <nav class="strip-nav-hp" aria-label="Menu utama HP">
         <button type="button" class="nav-hp-item" data-menu="dashboard" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-dashboard"></use></svg></div><span>Dashboard</span></button>
         <button type="button" class="nav-hp-item" data-menu="iuran" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-iuran"></use></svg></div><span>Iuran</span></button>
         <button type="button" class="nav-hp-item" data-menu="transaksi" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-transaksi"></use></svg></div><span>Kas</span></button>
         <button type="button" class="nav-hp-item" data-menu="siswa" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-siswa"></use></svg></div><span>Siswa</span></button>
+        <button type="button" class="nav-hp-item" data-menu="kategori" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-kategori"></use></svg></div><span>Kategori</span></button>
         <button type="button" class="nav-hp-item" data-menu="laporan" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-laporan"></use></svg></div><span>Laporan</span></button>
+        <button type="button" class="nav-hp-item" data-menu="audit" data-roles="Admin,Guru"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-audit"></use></svg></div><span>Audit</span></button>
         <button type="button" class="nav-hp-item" data-menu="backup" data-roles="Admin,Guru"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-backup"></use></svg></div><span>Pengaturan</span></button>
+        <button type="button" class="nav-hp-item" data-menu="pengguna" data-roles="Admin"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-pengguna"></use></svg></div><span>Pengguna</span></button>
       </nav>
 
       <!-- ===== BLOK: MENU_DASHBOARD ===== -->

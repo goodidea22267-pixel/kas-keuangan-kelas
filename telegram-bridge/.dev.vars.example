@@ -1,0 +1,3 @@
+# Contoh variabel rahasia untuk pengujian lokal (salin ke .dev.vars, JANGAN pernah commit .dev.vars)
+TG_WEBHOOK_SECRET=ganti_dengan_secret_dari_pengaturan_kas
+GAS_WEBHOOK_URL=https://script.google.com/macros/s/DEPLOYMENT_ID/exec?tg=ganti_dengan_secret_dari_pengaturan_kas

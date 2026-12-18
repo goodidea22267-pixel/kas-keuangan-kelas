@@ -76,23 +76,15 @@ function renderDashboard(r, dariLokal) {
     $('ket-belum-lunas').textContent = 'Daftar siswa aktif yang belum melunasi kas ' + mingguLbl + ' sebesar ' + rupiah(r.kewajibanIuran) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
     } else {
-      tb.replaceChildren(...r.belumLunas.map(x => {
-        const pesanIngat = 'Halo ' + x.NamaSiswa + ', pengingat kas kelas untuk periode ' + mingguLbl +
-          '. Kekurangan: ' + rupiah(x.Kurang) + '. Terima kasih.';
-        const urlWa = linkWaMe(x.NoHP, pesanIngat);
-        return el('tr', {},
-          el('td', { 'data-label': 'NIS' }, x.NIS || '-'),
-          el('td', { 'data-label': 'Nama Lengkap', class: 'teks-tebal' }, x.NamaSiswa),
-          el('td', { 'data-label': 'Kelas' }, x.Kelas),
-          el('td', { 'data-label': 'No HP' }, x.NoHP || '-'),
-          el('td', { 'data-label': 'Sisa Tagihan', class: 'rata-kanan' }, rupiah(x.Kurang)),
-          el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)),
-          el('td', { 'data-label': 'WA' }, urlWa
-            ? el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'WA')
-            : el('span', { class: 'redup kecil' }, '-')));
-      }));
+      tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
+        el('td', { 'data-label': 'NIS' }, x.NIS || '-'),
+        el('td', { 'data-label': 'Nama Lengkap', class: 'teks-tebal' }, x.NamaSiswa),
+        el('td', { 'data-label': 'Kelas' }, x.Kelas),
+        el('td', { 'data-label': 'No HP' }, x.NoHP || '-'),
+        el('td', { 'data-label': 'Sisa Tagihan', class: 'rata-kanan' }, rupiah(x.Kurang)),
+        el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
     }
   }
 
@@ -279,7 +271,7 @@ async function muatRekapIuran() {
   const mgg = $('rekap-iuran-minggu').value || 'M1';
   const per = bln + '-' + mgg;
   const tb = $('tbody-rekap-iuran');
-  tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'memuat' }, 'Memuat rekap…')));
+  tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
   try {
     const r = await panggil('rekapIuranSiswa', token, per);
     dataRekapIuranTerakhir = r;
@@ -290,28 +282,19 @@ async function muatRekapIuran() {
       el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
       el('span', {}, 'Terkumpul: ', el('strong', {}, rupiah(r.totalTerkumpul) + ' / ' + rupiah(r.totalTarget))));
     if (!r.baris.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data siswa aktif.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa aktif.')));
       return;
     }
-    const perLbl = labelPeriode(r.periode);
-    tb.replaceChildren(...r.baris.map(x => {
-      const pesanIngat = 'Halo ' + x.NamaSiswa + ', pengingat pembayaran kas kelas periode ' + perLbl +
-        '. Kekurangan: ' + rupiah(x.Kurang) + '. Terima kasih.';
-      const urlWa = x.Status !== 'Lunas' ? linkWaMe(x.NoHP, pesanIngat) : '';
-      return el('tr', {},
-        el('td', { 'data-label': 'NIS' }, x.NIS),
-        el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
-        el('td', { 'data-label': 'Kelas' }, x.Kelas),
-        el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
-        el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
-        el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
-        el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)),
-        el('td', { 'data-label': 'WA' }, urlWa
-          ? el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'Ingatkan')
-          : el('span', { class: 'redup kecil' }, '-')));
-    }));
+    tb.replaceChildren(...r.baris.map(x => el('tr', {},
+      el('td', { 'data-label': 'NIS' }, x.NIS),
+      el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
+      el('td', { 'data-label': 'Kelas' }, x.Kelas),
+      el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
+      el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
+      el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+      el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
   } catch (e) {
-    tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
+    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
   }
 }
 
@@ -320,16 +303,6 @@ async function bukaKuitansi(idIuran) {
   try {
     const k = await panggil('detailKuitansi', token, idIuran);
     const garis = (lbl, val) => el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, lbl), el('strong', {}, val));
-    const pesanWa = '*' + k.judulAplikasi + ' — Kuitansi Pembayaran*\nNo: ' + k.NoKuitansi +
-      '\nNama: ' + k.NamaSiswa + ' (' + k.Kelas + ')' +
-      '\nPeriode: ' + labelPeriode(k.Periode) +
-      '\nTanggal: ' + k.Tanggal +
-      '\nNominal: ' + rupiah(k.Nominal) +
-      '\nStatus: ' + k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '');
-    const urlWa = linkWaMe(k.NoHP, pesanWa);
-    const tombolAksi = [el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup')];
-    if (urlWa) tombolAksi.push(el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol' }, 'Kirim WA'));
-    tombolAksi.push(el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => cetakKuitansi(k) }, 'Cetak / Simpan PDF'));
     const isi = el('div', {},
       el('div', { class: 'kuitansi-kotak' },
         el('p', { class: 'teks-tebal' }, k.judulAplikasi),
@@ -343,7 +316,9 @@ async function bukaKuitansi(idIuran) {
         garis('Status Periode', k.StatusBayar + (k.Kurang > 0 ? ' (Kurang ' + rupiah(k.Kurang) + ')' : '')),
         garis('Keterangan', k.Keterangan),
         garis('Diterima Oleh', k.NamaPencatat)),
-      el('div', { class: 'aksi-modal' }, tombolAksi));
+      el('div', { class: 'aksi-modal' },
+        el('button', { type: 'button', class: 'tombol', onclick: tutupModal }, 'Tutup'),
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => cetakKuitansi(k) }, 'Cetak / Simpan PDF')));
     bukaModal('Kuitansi Pembayaran', isi);
   } catch (e) {
     tutupModal();

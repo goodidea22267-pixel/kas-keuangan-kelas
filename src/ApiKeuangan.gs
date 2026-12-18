@@ -118,7 +118,7 @@ function simpanIuranInternal_(sesi, input) {
     const totalPer = bacaTabel_(SHEETS.IURAN, true)
       .filter(x => String(x.ID_Siswa) === idSiswa && normPeriode_(x.Periode) === periode)
       .reduce((acc, x) => acc + (Number(x.Nominal) || 0), 0);
-    notifWaBayarSiswa_(siswa, hasilIuran, wajib, totalPer);
+    notifTgBayarSiswa_(siswa, hasilIuran, wajib, totalPer);
     return hasilIuran;
   });
 }
@@ -298,9 +298,9 @@ function simpanTransaksiInternal_(sesi, input, gambarId) {
       NamaPencatat: sesi.nama
     });
     if (jenis === 'Pengeluaran') {
-      notifWaPengeluaran_(hasilTrx, kat.NamaKategori, sesi.nama, saldoAkhir);
+      notifTgPengeluaran_(hasilTrx, kat.NamaKategori, sesi.nama, saldoAkhir);
       const peng = bacaPengaturan_();
-      if (saldoAkhir < peng.batasSaldoMin) notifWaKasKurang_(saldoAkhir, peng);
+      if (saldoAkhir < peng.batasSaldoMin) notifTgKasKurang_(saldoAkhir, peng);
     }
     return hasilTrx;
   });

@@ -11,7 +11,7 @@ function ujiSistem_() {
     ujiSiswa_(t);
     ujiIuranDanTransaksi_(t);
     ujiAuditDanLaporan_(t);
-    ujiWa_(t);
+    ujiTelegram_(t);
     ujiUnik_(t);
   } catch (e) {
     t.catat(false, 'Uji berhenti di tengah jalan', e && e.message);
@@ -311,21 +311,23 @@ function ujiAuditDanLaporan_(t) {
   t.ditolak('Audit log & laporan: Siswa membuka laporan lengkap → ditolak', laporanKas(t.siswa, { mode: 'bulanan' }), /akses/);
 }
 
-function ujiWa_(t) {
-  t.bagian('Notifikasi WA', 'format nomor WA/grup, token tidak pernah bocor ke browser, validasi nomor, hanya Admin yang bisa mengatur WA');
-  t.cek('Notifikasi WA: konversi 08... ke 628... & ID grup utuh', () =>
-    normNomorWa_('0812-3456-7890') === '6281234567890' && normNomorWa_('120363012345678901@g.us') === '120363012345678901@g.us');
-  t.cek('Notifikasi WA: pengaturan ke browser tidak memuat token rahasia', () => {
-    const info = bacaPengaturanWa_();
-    return typeof info.tokenTersimpan === 'boolean' && !Object.prototype.hasOwnProperty.call(info, 'tokenFonnte');
+function ujiTelegram_(t) {
+  t.bagian('Notifikasi Telegram', 'validasi Chat ID pribadi/grup, token bot tidak pernah bocor ke browser, validasi format token, hanya Admin yang bisa mengatur Telegram');
+  t.cek('Notifikasi Telegram: validasi Chat ID pribadi & grup (-100...)', () =>
+    normChatIdTg_('123456789') === '123456789' && normChatIdTg_('-1001234567890') === '-1001234567890' && normChatIdTg_('abc') === '');
+  t.cek('Notifikasi Telegram: pengaturan ke browser tidak memuat token bot rahasia', () => {
+    const info = bacaPengaturanTelegram_();
+    return typeof info.tokenTersimpan === 'boolean' && !Object.prototype.hasOwnProperty.call(info, 'botToken');
   });
   if (t.bendahara) {
-    t.ditolak('Notifikasi WA: Bendahara ubah pengaturan WA → ditolak', simpanPengaturanWa(t.bendahara, { aktif: 'Ya' }), /akses/);
-    t.ditolak('Notifikasi WA: Bendahara kirim tes WA → ditolak', ujiNotifWa(t.bendahara, '081234567890'), /akses/);
+    t.ditolak('Notifikasi Telegram: Bendahara ubah pengaturan Telegram → ditolak', simpanPengaturanTelegram(t.bendahara, { aktif: 'Ya' }), /akses/);
+    t.ditolak('Notifikasi Telegram: Bendahara kirim tes Telegram → ditolak', ujiNotifTelegram(t.bendahara, '123456789'), /akses/);
+    t.ditolak('Notifikasi Telegram: Bendahara ambil Chat ID → ditolak', ambilChatIdTelegram(t.bendahara), /akses/);
   }
   if (t.admin) {
-    t.ditolak('Notifikasi WA: nomor pemantau tidak valid → ditolak', simpanPengaturanWa(t.admin, { aktif: 'Ya', targetPemantau: 'abc' }), /tidak valid/);
-    t.ditolak('Notifikasi WA: nomor tes tidak valid → ditolak', ujiNotifWa(t.admin, '123'), /tidak valid/);
+    t.ditolak('Notifikasi Telegram: Chat ID bukan angka → ditolak', simpanPengaturanTelegram(t.admin, { aktif: 'Ya', chatId: 'bukan_angka' }), /tidak valid/);
+    t.ditolak('Notifikasi Telegram: format token bot salah → ditolak', simpanPengaturanTelegram(t.admin, { aktif: 'Ya', botToken: 'salah' }), /tidak valid/);
+    t.ditolak('Notifikasi Telegram: Chat ID tes tidak valid → ditolak', ujiNotifTelegram(t.admin, 'abc'), /tidak valid/);
   }
 }
 

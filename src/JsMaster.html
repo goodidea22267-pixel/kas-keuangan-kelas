@@ -213,16 +213,16 @@ function isiFormPengaturan() {
   $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
 }
 
-function isiFormWa() {
-  $('wa-aktif').value = waApp.aktif ? 'Ya' : 'Tidak';
-  $('wa-token').value = '';
-  $('wa-target').value = waApp.targetPemantau || '';
-  $('wa-notif-bayar').checked = waApp.notifBayar !== false;
-  $('wa-notif-keluar').checked = waApp.notifPengeluaran !== false;
-  $('wa-notif-kurang').checked = waApp.notifKasKurang !== false;
-  const st = $('wa-status-token');
-  st.textContent = waApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
-  st.className = 'badge ' + (waApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
+function isiFormTg() {
+  $('tg-aktif').value = tgApp.aktif ? 'Ya' : 'Tidak';
+  $('tg-token').value = '';
+  $('tg-chat-id').value = tgApp.chatId || '';
+  $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
+  $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
+  $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
+  const st = $('tg-status-token');
+  st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
+  st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
 }
 
 function renderPengguna(st, dariLokal) {
@@ -344,7 +344,7 @@ const MENU = {
   siswa: { muat: () => dSiswa.muat() },
   kategori: { muat: () => dKategori.muat() },
   audit: { muat: () => dAudit.muat() },
-  backup: { muat: () => { isiFormPengaturan(); isiFormWa(); return dBackup.muat(); } },
+  backup: { muat: () => { isiFormPengaturan(); isiFormTg(); return dBackup.muat(); } },
   pengguna: { muat: () => dPengguna.muat() }
 };
 
@@ -395,29 +395,46 @@ function inisialisasiMaster() {
     }
   });
 
-  $('form-pengaturan-wa').addEventListener('submit', async e => {
+  $('form-pengaturan-tg').addEventListener('submit', async e => {
     e.preventDefault();
     const d = {
-      aktif: $('wa-aktif').value,
-      tokenFonnte: $('wa-token').value.trim(),
-      targetPemantau: $('wa-target').value.trim(),
-      notifBayar: $('wa-notif-bayar').checked ? 'Ya' : 'Tidak',
-      notifPengeluaran: $('wa-notif-keluar').checked ? 'Ya' : 'Tidak',
-      notifKasKurang: $('wa-notif-kurang').checked ? 'Ya' : 'Tidak'
+      aktif: $('tg-aktif').value,
+      botToken: $('tg-token').value.trim(),
+      chatId: $('tg-chat-id').value.trim(),
+      notifBayar: $('tg-notif-bayar').checked ? 'Ya' : 'Tidak',
+      notifPengeluaran: $('tg-notif-keluar').checked ? 'Ya' : 'Tidak',
+      notifKasKurang: $('tg-notif-kurang').checked ? 'Ya' : 'Tidak'
     };
-    const res = await denganLoading($('btn-simpan-wa'), 'Menyimpan…', () => panggil('simpanPengaturanWa', token, d));
+    const res = await denganLoading($('btn-simpan-tg'), 'Menyimpan…', () => panggil('simpanPengaturanTelegram', token, d));
     if (res) {
-      waApp = res;
-      isiFormWa();
-      toast('Pengaturan WhatsApp berhasil disimpan.', 'sukses');
+      tgApp = res;
+      isiFormTg();
+      toast('Pengaturan Telegram berhasil disimpan.', 'sukses');
     }
   });
 
-  $('btn-tes-wa').addEventListener('click', async () => {
-    const tujuan = $('wa-tes-target').value.trim() || ($('wa-target').value.split(',')[0] || '').trim();
-    if (!tujuan) { toast('Isi nomor WhatsApp tujuan tes terlebih dahulu.', 'error'); return; }
-    const res = await denganLoading($('btn-tes-wa'), 'Mengirim…', () => panggil('ujiNotifWa', token, tujuan));
-    if (res) toast(res.pesan || 'Pesan tes WhatsApp terkirim.', 'sukses');
+  $('btn-ambil-cid').addEventListener('click', async () => {
+    const daftar = await denganLoading($('btn-ambil-cid'), 'Mencari…', () => panggil('ambilChatIdTelegram', token));
+    if (!daftar || !daftar.length) return;
+    if (daftar.length === 1) {
+      $('tg-chat-id').value = daftar[0].id;
+      toast('Chat ID ditemukan (' + daftar[0].nama + '). Klik Simpan Pengaturan Telegram.', 'sukses');
+      return;
+    }
+    const isi = el('div', { class: 'daftar-sheet' },
+      el('p', { class: 'redup kecil' }, 'Pilih grup atau chat Telegram yang ingin menerima notifikasi kas:'),
+      daftar.map(c => el('button', { type: 'button', class: 'tombol lebar-penuh',
+        onclick: () => { $('tg-chat-id').value = c.id; tutupModal(); toast('Chat ID ' + c.nama + ' dipilih. Klik Simpan.', 'sukses'); } },
+        c.nama + ' (' + c.jenis + ' · ' + c.id + ')')),
+      el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+    bukaModal('Pilih Chat ID Telegram', isi);
+  });
+
+  $('btn-tes-tg').addEventListener('click', async () => {
+    const tujuan = $('tg-tes-target').value.trim() || ($('tg-chat-id').value.split(',')[0] || '').trim();
+    if (!tujuan) { toast('Isi Chat ID Telegram terlebih dahulu atau klik Ambil Chat ID Otomatis.', 'error'); return; }
+    const res = await denganLoading($('btn-tes-tg'), 'Mengirim…', () => panggil('ujiNotifTelegram', token, tujuan));
+    if (res) toast(res.pesan || 'Pesan tes Telegram terkirim.', 'sukses');
   });
 
   $('btn-backup-manual').addEventListener('click', async () => {

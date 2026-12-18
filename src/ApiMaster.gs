@@ -74,9 +74,9 @@ function muatAwal(token) {
       ? bacaTabel_(SHEETS.PENGGUNA, true).filter(u => u.Role === 'Siswa' && String(u.Status || 'Aktif') === 'Aktif').map(penggunaKeKlien_)
       : [];
 
-    const waInfo = (sesi.role === 'Admin' || sesi.role === 'Guru')
-      ? bacaPengaturanWa_()
-      : { aktif: bacaPengaturanWa_().aktif };
+    const tgInfo = (sesi.role === 'Admin' || sesi.role === 'Guru')
+      ? bacaPengaturanTelegram_()
+      : { aktif: bacaPengaturanTelegram_().aktif };
 
     return {
       versi: versi,
@@ -88,7 +88,7 @@ function muatAwal(token) {
       },
       hariIni: hariIni_(),
       pengaturan: pengaturan,
-      wa: waInfo,
+      telegram: tgInfo,
       master: { kategori: kategori, siswa: daftarSiswaMaster, akunSiswa: akunSiswa, namaKategoriIuran: NAMA_KATEGORI_IURAN },
       ringkasan: hitungRingkasanDashboard_(sesi),
       data: { transaksi: halamanTransaksi_(sesi, { jumlah: 25 }) }
@@ -323,7 +323,7 @@ function simpanPengaturan(token, input) {
         '; Batas Min: ' + lama.batasSaldoMin + ' -> ' + batasSaldoMin +
         '; Iuran Tambahan: ' + lama.nominalIuranTambahan + ' -> ' + nominalIuranTambahan);
       const baru = bacaPengaturan_();
-      if (saldoBaru < baru.batasSaldoMin) notifWaKasKurang_(saldoBaru, baru);
+      if (saldoBaru < baru.batasSaldoMin) notifTgKasKurang_(saldoBaru, baru);
       return baru;
     });
   });

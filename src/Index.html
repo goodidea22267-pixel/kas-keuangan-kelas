@@ -40,7 +40,7 @@
         <ul class="login-daftar">
           <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Pencatatan kas mingguan, iuran tambahan, dan bukti nota terpusat.</span></li>
           <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Pantau saldo kas, pemasukan, dan pengeluaran kelas secara akurat.</span></li>
-          <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Daftar siswa belum bayar & notifikasi WhatsApp otomatis terpantau rapi.</span></li>
+          <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Daftar siswa belum bayar & notifikasi Telegram otomatis terpantau rapi.</span></li>
         </ul>
       </div>
       <p class="login-kaki">Portal Admin, Guru, Bendahara & Siswa</p>
@@ -212,7 +212,7 @@
           <div class="pembungkus-tabel">
             <table class="tabel">
               <thead>
-                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>No HP</th><th class="rata-kanan">Sisa Tagihan</th><th>Status</th><th>WA</th></tr>
+                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>No HP</th><th class="rata-kanan">Sisa Tagihan</th><th>Status</th></tr>
               </thead>
               <tbody id="tbody-belum-lunas"></tbody>
             </table>
@@ -297,7 +297,7 @@
               <thead>
                 <tr>
                   <th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th class="rata-kanan">Kewajiban</th>
-                  <th class="rata-kanan">Dibayar</th><th class="rata-kanan">Kurang</th><th>Status</th><th>WA</th>
+                  <th class="rata-kanan">Dibayar</th><th class="rata-kanan">Kurang</th><th>Status</th>
                 </tr>
               </thead>
               <tbody id="tbody-rekap-iuran"></tbody>
@@ -569,51 +569,52 @@
           </form>
         </div>
 
-        <div id="kartu-pengaturan-wa" class="kartu" data-roles="Admin">
+        <div id="kartu-pengaturan-tg" class="kartu" data-roles="Admin">
           <div class="kepala-kartu">
             <div>
-              <h3>Notifikasi WhatsApp Otomatis (Fonnte)</h3>
-              <p class="redup kecil">Kirim bukti bayar ke siswa, info pengeluaran, dan peringatan kas kurang secara otomatis</p>
+              <h3>Notifikasi Telegram Otomatis (Bot Telegram)</h3>
+              <p class="redup kecil">Gratis selamanya — kirim bukti bayar siswa, info pengeluaran, dan peringatan kas kurang ke Grup/Chat Telegram</p>
             </div>
-            <span id="wa-status-token" class="badge">Belum diisi</span>
+            <span id="tg-status-token" class="badge">Belum diisi</span>
           </div>
-          <form id="form-pengaturan-wa" novalidate>
+          <form id="form-pengaturan-tg" novalidate>
             <div class="form-pengaturan-grid">
               <div class="medan">
-                <label for="wa-aktif">Status Notifikasi WA Otomatis</label>
-                <select id="wa-aktif" name="aktif" class="input">
+                <label for="tg-aktif">Status Notifikasi Telegram Otomatis</label>
+                <select id="tg-aktif" name="aktif" class="input">
                   <option value="Tidak">Nonaktif</option>
                   <option value="Ya">Aktif</option>
                 </select>
               </div>
               <div class="medan">
-                <label for="wa-token">Token API Fonnte</label>
-                <input id="wa-token" name="tokenFonnte" class="input" type="password" autocomplete="new-password" maxlength="200" placeholder="Isi untuk menyimpan atau mengganti token">
+                <label for="tg-token">Token Bot Telegram (@BotFather)</label>
+                <input id="tg-token" name="botToken" class="input" type="password" autocomplete="new-password" maxlength="200" placeholder="Contoh: 123456789:ABCdef...">
                 <div class="petunjuk">Disimpan aman di server (kosongkan jika tidak ingin mengganti token).</div>
               </div>
               <div class="medan">
-                <label for="wa-target">Nomor WA / ID Grup Pemantau</label>
-                <input id="wa-target" name="targetPemantau" class="input" type="text" maxlength="300" placeholder="081234567890, 081298765432">
-                <div class="petunjuk">Penerima info pengeluaran & peringatan saldo kurang (pisahkan koma jika lebih dari satu; mendukung ID grup @g.us).</div>
+                <label for="tg-chat-id">Chat ID Grup / Pemantau</label>
+                <input id="tg-chat-id" name="chatId" class="input" type="text" maxlength="300" placeholder="Contoh: -1001234567890 atau 123456789">
+                <div class="petunjuk">Bisa lebih dari satu (pisahkan koma). Gunakan tombol Ambil Chat ID Otomatis di bawah agar lebih mudah.</div>
               </div>
               <div class="medan">
                 <label>Momen Pengiriman Otomatis</label>
                 <div class="grup-cek">
-                  <label class="cek-label"><input id="wa-notif-bayar" type="checkbox" checked> Bukti bayar otomatis ke No HP siswa</label>
-                  <label class="cek-label"><input id="wa-notif-keluar" type="checkbox" checked> Info pengeluaran kas ke pemantau/grup</label>
-                  <label class="cek-label"><input id="wa-notif-kurang" type="checkbox" checked> Peringatan saldo kas kurang (iuran tambahan)</label>
+                  <label class="cek-label"><input id="tg-notif-bayar" type="checkbox" checked> Bukti bayar kas mingguan / iuran tambahan</label>
+                  <label class="cek-label"><input id="tg-notif-keluar" type="checkbox" checked> Info pengeluaran kas & saldo terbaru</label>
+                  <label class="cek-label"><input id="tg-notif-kurang" type="checkbox" checked> Peringatan saldo kas kurang (perlu iuran tambahan)</label>
                 </div>
               </div>
             </div>
             <div class="baris-aksi">
-              <button type="submit" id="btn-simpan-wa" class="tombol tombol-utama">Simpan Pengaturan WA</button>
+              <button type="submit" id="btn-simpan-tg" class="tombol tombol-utama">Simpan Pengaturan Telegram</button>
+              <button type="button" id="btn-ambil-cid" class="tombol">Ambil Chat ID Otomatis</button>
             </div>
           </form>
           <div class="garis-pisah">
-            <label for="wa-tes-target" class="teks-tebal kecil">Uji Coba Kirim Pesan WA</label>
+            <label for="tg-tes-target" class="teks-tebal kecil">Uji Coba Kirim Pesan Telegram</label>
             <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
-              <input id="wa-tes-target" class="input" type="tel" placeholder="Nomor WA tujuan tes, mis. 081234567890">
-              <button type="button" id="btn-tes-wa" class="tombol">Kirim Pesan Tes WA</button>
+              <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = pakai Chat ID utama)">
+              <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
             </div>
           </div>
         </div>

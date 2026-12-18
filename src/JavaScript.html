@@ -448,6 +448,8 @@ function unduhExcel(namaFile, daftarSheet) {
 function keluarKeLogin(pesan) {
   if (token) google.script.run.keluar(token);
   token = ''; pengguna = null; master = {};
+  if (typeof pilihIuranIds !== 'undefined') pilihIuranIds.clear();
+  if (typeof pilihTrxIds !== 'undefined') pilihTrxIds.clear();
   Object.keys(sudahDimuat).forEach(k => { sudahDimuat[k] = false; });
   pantau.daftar = {}; pantau.versi = {};
   try { sessionStorage.removeItem(KUNCI_TOKEN); } catch (e) { /* abaikan */ }

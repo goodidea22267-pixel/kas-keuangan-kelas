@@ -410,21 +410,59 @@ function simpanIuranMulti(token, input) {
   });
 }
 
+function hapusIuranInternal_(sesi, id) {
+  return denganKunci_(() => {
+    const lama = bacaTabel_(SHEETS.IURAN, false).find(r => String(r.ID) === String(id));
+    if (!lama) return null;
+    const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, false);
+    const trxTerkait = semuaTrx.find(t => String(t.ID) === String(lama.ID_Transaksi) || String(t.ReferensiID) === String(lama.ID));
+    if (trxTerkait) hapusBaris_(SHEETS.TRANSAKSI, String(trxTerkait.ID));
+    hapusBaris_(SHEETS.IURAN, String(id));
+    hitungUlangStatusIuran_(lama.ID_Siswa, lama.Periode);
+    hitungUlangSaldo_();
+    catatAudit_(sesi, 'HAPUS', SHEETS.IURAN.nama, String(id),
+      'Hapus iuran ' + lama.NoKuitansi + ' Rp ' + lama.Nominal + (trxTerkait ? ' beserta transaksi ' + trxTerkait.KodeTransaksi : ''));
+    return { iuran: lama, transaksi: trxTerkait || null };
+  });
+}
+
 function hapusIuran(token, id) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
+    hapusIuranInternal_(sesi, id);
+    return true;
+  });
+}
+
+function hapusBanyakIuran(token, ids) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin']);
+    if (!Array.isArray(ids) || !ids.length) throw new Error('Pilih minimal 1 data iuran untuk dihapus.');
+    const unik = Array.from(new Set(ids.map(x => String(x || '').trim()).filter(Boolean)));
+    if (unik.length > 50) throw new Error('Maksimal 50 data dalam satu kali penghapusan.');
     return denganKunci_(() => {
-      const lama = bacaTabel_(SHEETS.IURAN, false).find(r => String(r.ID) === String(id));
-      if (!lama) return true;
+      const semuaIuran = bacaTabel_(SHEETS.IURAN, false);
       const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, false);
-      const trxTerkait = semuaTrx.find(t => String(t.ID) === String(lama.ID_Transaksi) || String(t.ReferensiID) === String(lama.ID));
-      if (trxTerkait) hapusBaris_(SHEETS.TRANSAKSI, String(trxTerkait.ID));
-      hapusBaris_(SHEETS.IURAN, String(id));
-      hitungUlangStatusIuran_(lama.ID_Siswa, lama.Periode);
-      hitungUlangSaldo_();
-      catatAudit_(sesi, 'HAPUS', SHEETS.IURAN.nama, String(id),
-        'Hapus iuran ' + lama.NoKuitansi + ' Rp ' + lama.Nominal + (trxTerkait ? ' beserta transaksi ' + trxTerkait.KodeTransaksi : ''));
-      return true;
+      const pasangan = {};
+      let terhapus = 0;
+      const kodeTerhapus = [];
+      unik.forEach(id => {
+        const lama = semuaIuran.find(r => String(r.ID) === id);
+        if (!lama) return;
+        const trxTerkait = semuaTrx.find(t => String(t.ID) === String(lama.ID_Transaksi) || String(t.ReferensiID) === String(lama.ID));
+        if (trxTerkait) hapusBaris_(SHEETS.TRANSAKSI, String(trxTerkait.ID));
+        hapusBaris_(SHEETS.IURAN, id);
+        pasangan[String(lama.ID_Siswa) + '|' + normPeriode_(lama.Periode)] = { idSiswa: lama.ID_Siswa, periode: normPeriode_(lama.Periode) };
+        kodeTerhapus.push(lama.NoKuitansi || id);
+        terhapus++;
+      });
+      Object.keys(pasangan).forEach(k => hitungUlangStatusIuran_(pasangan[k].idSiswa, pasangan[k].periode));
+      const saldoBaru = hitungUlangSaldo_();
+      if (terhapus > 0) {
+        catatAudit_(sesi, 'HAPUS', SHEETS.IURAN.nama, unik[0],
+          'Hapus massal ' + terhapus + ' pembayaran iuran (' + kodeTerhapus.slice(0, 10).join(', ') + (kodeTerhapus.length > 10 ? ', ...' : '') + ') beserta transaksi kas terkait');
+      }
+      return { terhapus: terhapus, saldoTerbaru: saldoBaru };
     });
   });
 }
@@ -611,21 +649,72 @@ function simpanTransaksi(token, input) {
   });
 }
 
+function hapusTransaksiInternal_(sesi, id, bolehIkutIuran) {
+  return denganKunci_(() => {
+    const lama = bacaTabel_(SHEETS.TRANSAKSI, false).find(r => String(r.ID) === String(id));
+    if (!lama) return null;
+    const refId = String(lama.ReferensiID || '').trim();
+    if (refId) {
+      if (!bolehIkutIuran) {
+        throw new Error('Transaksi ini berasal dari Iuran Siswa. Hapus melalui menu Iuran Siswa agar data tetap sinkron.');
+      }
+      const resIur = hapusIuranInternal_(sesi, refId);
+      if (resIur) return { transaksi: lama, iuran: resIur.iuran };
+    }
+    hapusBaris_(SHEETS.TRANSAKSI, String(id));
+    hitungUlangSaldo_();
+    if (lama.BuktiNota) buangGambar_(lama.BuktiNota);
+    catatAudit_(sesi, 'HAPUS', SHEETS.TRANSAKSI.nama, String(id),
+      'Hapus ' + lama.Jenis + ' ' + lama.KodeTransaksi + ' Rp ' + lama.Nominal);
+    return { transaksi: lama, iuran: null };
+  });
+}
+
 function hapusTransaksi(token, id) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
+    hapusTransaksiInternal_(sesi, id, false);
+    return true;
+  });
+}
+
+function hapusBanyakTransaksi(token, ids) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin']);
+    if (!Array.isArray(ids) || !ids.length) throw new Error('Pilih minimal 1 transaksi untuk dihapus.');
+    const unik = Array.from(new Set(ids.map(x => String(x || '').trim()).filter(Boolean)));
+    if (unik.length > 50) throw new Error('Maksimal 50 data dalam satu kali penghapusan.');
     return denganKunci_(() => {
-      const lama = bacaTabel_(SHEETS.TRANSAKSI, false).find(r => String(r.ID) === String(id));
-      if (!lama) return true;
-      if (String(lama.ReferensiID || '').trim()) {
-        throw new Error('Transaksi ini berasal dari Iuran Siswa. Hapus melalui menu Iuran Siswa agar data tetap sinkron.');
+      const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, false);
+      const semuaIuran = bacaTabel_(SHEETS.IURAN, false);
+      const pasanganIuran = {};
+      const notaBuang = [];
+      let terhapus = 0;
+      const kodeTerhapus = [];
+      unik.forEach(id => {
+        const lama = semuaTrx.find(r => String(r.ID) === id);
+        if (!lama) return;
+        const refId = String(lama.ReferensiID || '').trim();
+        if (refId) {
+          const iur = semuaIuran.find(x => String(x.ID) === refId);
+          if (iur) {
+            hapusBaris_(SHEETS.IURAN, refId);
+            pasanganIuran[String(iur.ID_Siswa) + '|' + normPeriode_(iur.Periode)] = { idSiswa: iur.ID_Siswa, periode: normPeriode_(iur.Periode) };
+          }
+        }
+        hapusBaris_(SHEETS.TRANSAKSI, id);
+        if (lama.BuktiNota) notaBuang.push(lama.BuktiNota);
+        kodeTerhapus.push(lama.KodeTransaksi || id);
+        terhapus++;
+      });
+      Object.keys(pasanganIuran).forEach(k => hitungUlangStatusIuran_(pasanganIuran[k].idSiswa, pasanganIuran[k].periode));
+      const saldoBaru = hitungUlangSaldo_();
+      notaBuang.forEach(fid => { try { buangGambar_(fid); } catch (e) { /* abaikan */ } });
+      if (terhapus > 0) {
+        catatAudit_(sesi, 'HAPUS', SHEETS.TRANSAKSI.nama, unik[0],
+          'Hapus massal ' + terhapus + ' transaksi kas (' + kodeTerhapus.slice(0, 10).join(', ') + (kodeTerhapus.length > 10 ? ', ...' : '') + ')');
       }
-      hapusBaris_(SHEETS.TRANSAKSI, String(id));
-      hitungUlangSaldo_();
-      if (lama.BuktiNota) buangGambar_(lama.BuktiNota);
-      catatAudit_(sesi, 'HAPUS', SHEETS.TRANSAKSI.nama, String(id),
-        'Hapus ' + lama.Jenis + ' ' + lama.KodeTransaksi + ' Rp ' + lama.Nominal);
-      return true;
+      return { terhapus: terhapus, saldoTerbaru: saldoBaru };
     });
   });
 }

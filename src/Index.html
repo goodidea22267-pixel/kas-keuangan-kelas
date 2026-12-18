@@ -309,6 +309,13 @@
             <button type="button" class="chip-filter" data-status-iuran="Lunas">Lunas</button>
             <button type="button" class="chip-filter" data-status-iuran="Cicil">Cicil</button>
           </div>
+          <div id="bilah-hapus-iuran" class="bilah-pilih-hapus disembunyikan" data-roles="Admin">
+            <label class="ks-cek-wrap"><input id="cek-semua-iuran" type="checkbox"> Pilih semua di halaman ini (<span id="jml-pilih-iuran">0</span> dipilih)</label>
+            <div class="baris-aksi">
+              <button type="button" id="btn-batal-pilih-iuran" class="tombol kecil">Batal</button>
+              <button type="button" id="btn-hapus-banyak-iuran" class="tombol tombol-bahaya kecil">Hapus Terpilih</button>
+            </div>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-iuran"></p>
             <div id="pager-iuran-atas" class="pager pager-atas"></div>
@@ -417,6 +424,13 @@
             <button type="button" class="chip-filter aktif" data-jenis-trx="">Semua</button>
             <button type="button" class="chip-filter" data-jenis-trx="Pemasukan">Pemasukan</button>
             <button type="button" class="chip-filter" data-jenis-trx="Pengeluaran">Pengeluaran</button>
+          </div>
+          <div id="bilah-hapus-trx" class="bilah-pilih-hapus disembunyikan" data-roles="Admin">
+            <label class="ks-cek-wrap"><input id="cek-semua-trx" type="checkbox"> Pilih semua di halaman ini (<span id="jml-pilih-trx">0</span> dipilih)</label>
+            <div class="baris-aksi">
+              <button type="button" id="btn-batal-pilih-trx" class="tombol kecil">Batal</button>
+              <button type="button" id="btn-hapus-banyak-trx" class="tombol tombol-bahaya kecil">Hapus Terpilih</button>
+            </div>
           </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-transaksi"></p>
@@ -793,7 +807,7 @@
                   </div>
                 </form>
                 <div class="garis-pisah">
-                  <p class="kecil redup"><strong>Perintah Bot:</strong> <code>/menu</code> · <code>/saldo</code> · <code>/tunggakan</code> · <code>/cek Nama</code> · <code>/pemasukan</code> · <code>/pengeluaran</code> · <code>/riwayat</code> · <code>/laporan</code> · <strong>Admin:</strong> <code>/input</code> · <code>/bayar</code> · <code>/masuk</code> · <code>/keluar</code></p>
+                  <p class="kecil redup"><strong>Perintah Bot:</strong> <code>/menu</code> · <code>/saldo</code> · <code>/tunggakan</code> · <code>/cek Nama</code> · <code>/pemasukan</code> · <code>/pengeluaran</code> · <code>/riwayat</code> · <code>/laporan</code> · <strong>Admin:</strong> <code>/input</code> · <code>/bayar</code> · <code>/masuk</code> · <code>/keluar</code> · <code>/hapus</code></p>
                   <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
                     <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = Chat ID utama)">
                     <button type="button" id="btn-tes-tg" class="tombol">Kirim Tes</button>

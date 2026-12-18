@@ -16,6 +16,7 @@ const REPLY_KEYBOARD_BUTTONS = new Set([
 	"💵 Catat Bayar Siswa",
 	"📈 Catat Pemasukan",
 	"📉 Catat Pengeluaran",
+	"🗑️ Hapus Data",
 	"❌ Batal Input",
 	"ℹ️ Bantuan",
 	"❌ Tutup Menu",

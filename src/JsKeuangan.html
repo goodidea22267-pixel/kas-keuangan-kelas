@@ -177,12 +177,39 @@ async function gambarGrafikKategori(daftar) {
 // ===== BLOK: IURAN_SISWA =====
 let dIuran = null;
 let dTransaksi = null;
+const pilihIuranIds = new Set();
+const pilihTrxIds = new Set();
+
+function perbaruiBilahPilihIuran() {
+  const bilah = $('bilah-hapus-iuran');
+  if (!bilah) return;
+  const isAdmin = pengguna && pengguna.role === 'Admin';
+  if (!isAdmin) { bilah.classList.add('disembunyikan'); return; }
+  const dataHal = (dIuran && dIuran.st && dIuran.st.data ? dIuran.st.data : []).filter(x => x.ID && x.ID !== '…');
+  bilah.classList.toggle('disembunyikan', pilihIuranIds.size === 0);
+  $('jml-pilih-iuran').textContent = String(pilihIuranIds.size);
+  $('cek-semua-iuran').checked = dataHal.length > 0 && dataHal.every(x => pilihIuranIds.has(String(x.ID)));
+}
+
+function perbaruiBilahPilihTrx() {
+  const bilah = $('bilah-hapus-trx');
+  if (!bilah) return;
+  const isAdmin = pengguna && pengguna.role === 'Admin';
+  if (!isAdmin) { bilah.classList.add('disembunyikan'); return; }
+  const dataHal = (dTransaksi && dTransaksi.st && dTransaksi.st.data ? dTransaksi.st.data : []).filter(x => x.ID && x.ID !== '…');
+  bilah.classList.toggle('disembunyikan', pilihTrxIds.size === 0);
+  $('jml-pilih-trx').textContent = String(pilihTrxIds.size);
+  $('cek-semua-trx').checked = dataHal.length > 0 && dataHal.every(x => pilihTrxIds.has(String(x.ID)));
+}
 
 function renderIuran(st, dariLokal) {
   $('status-iuran').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' pembayaran';
   const grid = $('grid-kartu-iuran');
   const tb = $('tbody-iuran');
+  const isAdmin = pengguna && pengguna.role === 'Admin';
   if (!st.data.length) {
+    pilihIuranIds.clear();
+    perbaruiBilahPilihIuran();
     grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data pembayaran iuran.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data pembayaran iuran.')));
     return;
@@ -190,8 +217,26 @@ function renderIuran(st, dariLokal) {
   grid.replaceChildren(...st.data.map(o => {
     const isTamb = /-TAMBAHAN$/i.test(String(o.Periode || ''));
     const pitaCls = o.StatusBayar === 'Lunas' ? 'ks-pita ks-pita-lunas' : (o.StatusBayar === 'Belum Bayar' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+    const idStr = String(o.ID || '');
+    const bisaPilih = isAdmin && idStr && idStr !== '…';
+    const cek = bisaPilih ? el('input', { type: 'checkbox', 'aria-label': 'Pilih ' + (o.NoKuitansi || o.NamaSiswa) }) : null;
+    if (cek) {
+      cek.checked = pilihIuranIds.has(idStr);
+      cek.addEventListener('change', () => {
+        if (cek.checked) pilihIuranIds.add(idStr); else pilihIuranIds.delete(idStr);
+        perbaruiBilahPilihIuran();
+      });
+    }
+    const pitaIsi = bisaPilih
+      ? el('div', { class: 'ks-pita-bar' }, el('label', { class: 'ks-cek-wrap' }, cek, rupiah(o.Nominal) + ' · ' + labelPeriode(o.Periode)))
+      : (rupiah(o.Nominal) + ' · ' + labelPeriode(o.Periode));
+    const barisAksi = bisaPilih
+      ? el('div', { class: 'ks-aksi-bar' },
+          el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailIuran(o) }, 'Lihat Detail'),
+          el('button', { type: 'button', class: 'ks-tombol-hapus', onclick: () => konfirmasiHapusIuran(o) }, 'Hapus'))
+      : el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailIuran(o) }, 'Lihat Detail');
     return el('article', { class: 'kartu-siswa-m2' },
-      el('div', { class: pitaCls }, rupiah(o.Nominal) + ' · ' + labelPeriode(o.Periode)),
+      el('div', { class: pitaCls }, pitaIsi),
       el('div', { class: 'ks-isi' },
         el('div', { class: 'ks-badges' },
           el('span', { class: 'badge' }, isTamb ? 'Iuran Tambahan' : 'Iuran Mingguan'),
@@ -202,8 +247,9 @@ function renderIuran(st, dariLokal) {
             el('div', { class: 'ks-nama' }, o.NamaSiswa || '-'),
             el('div', { class: 'ks-meta' }, (o.NoKuitansi || '…') + ' · ' + (o.Tanggal || '-')),
             el('div', { class: 'ks-meta' }, (o.Kelas || '-') + ' · Oleh ' + (o.NamaPencatat || '-')))),
-        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailIuran(o) }, 'Lihat Detail')));
+        barisAksi));
   }));
+  perbaruiBilahPilihIuran();
 }
 
 function bukaDetailIuran(o) {
@@ -600,7 +646,10 @@ function renderTransaksi(st, dariLokal) {
   $('status-transaksi').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' transaksi';
   const grid = $('grid-kartu-transaksi');
   const tb = $('tbody-transaksi');
+  const isAdmin = pengguna && pengguna.role === 'Admin';
   if (!st.data.length) {
+    pilihTrxIds.clear();
+    perbaruiBilahPilihTrx();
     grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data transaksi kas.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '9', class: 'kosong' }, 'Belum ada data transaksi kas.')));
     return;
@@ -610,8 +659,27 @@ function renderTransaksi(st, dariLokal) {
     const pitaCls = masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah';
     const badges = [badgeStatus(o.Jenis), el('span', { class: 'badge' }, o.NamaKategori || '-')];
     if (o.BuktiNota || o._pratinjau) badges.push(el('span', { class: 'badge badge-sukses' }, 'Ada Nota'));
+    const idStr = String(o.ID || '');
+    const bisaPilih = isAdmin && idStr && idStr !== '…';
+    const cek = bisaPilih ? el('input', { type: 'checkbox', 'aria-label': 'Pilih ' + (o.KodeTransaksi || o.Keterangan) }) : null;
+    if (cek) {
+      cek.checked = pilihTrxIds.has(idStr);
+      cek.addEventListener('change', () => {
+        if (cek.checked) pilihTrxIds.add(idStr); else pilihTrxIds.delete(idStr);
+        perbaruiBilahPilihTrx();
+      });
+    }
+    const teksPita = (masuk ? '+ ' : '- ') + rupiah(o.Nominal) + ' · Saldo: ' + rupiah(o.SaldoSetelah);
+    const pitaIsi = bisaPilih
+      ? el('div', { class: 'ks-pita-bar' }, el('label', { class: 'ks-cek-wrap' }, cek, teksPita))
+      : teksPita;
+    const barisAksi = bisaPilih
+      ? el('div', { class: 'ks-aksi-bar' },
+          el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(o) }, 'Lihat Detail'),
+          el('button', { type: 'button', class: 'ks-tombol-hapus', onclick: () => konfirmasiHapusTransaksi(o) }, 'Hapus'))
+      : el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(o) }, 'Lihat Detail');
     return el('article', { class: 'kartu-siswa-m2' },
-      el('div', { class: pitaCls }, (masuk ? '+ ' : '- ') + rupiah(o.Nominal) + ' · Saldo: ' + rupiah(o.SaldoSetelah)),
+      el('div', { class: pitaCls }, pitaIsi),
       el('div', { class: 'ks-isi' },
         el('div', { class: 'ks-badges' }, badges),
         el('div', { class: 'ks-profil' },
@@ -620,8 +688,9 @@ function renderTransaksi(st, dariLokal) {
             el('div', { class: 'ks-nama' }, String(o.Keterangan || '-').slice(0, 64)),
             el('div', { class: 'ks-meta' }, (o.KodeTransaksi || '…') + ' · ' + (o.Tanggal || '-')),
             el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPencatat || '-') + (o.ReferensiID ? ' · Dari Iuran' : '')))),
-        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(o) }, 'Lihat Detail')));
+        barisAksi));
   }));
+  perbaruiBilahPilihTrx();
 }
 
 function bukaDetailTransaksi(o) {
@@ -738,9 +807,24 @@ function bukaFormTransaksi(isian, galat) {
 }
 
 function konfirmasiHapusTransaksi(o) {
+  if (o.ReferensiID) {
+    konfirmasiHapus('Transaksi ' + o.KodeTransaksi + ' (' + rupiah(o.Nominal) + ') berasal dari Iuran Siswa. Hapus pembayaran iuran beserta transaksi kas ini sekaligus? Status pembayaran siswa dan saldo kas akan dihitung ulang otomatis.', () => {
+      dTransaksi.hapusInstan(o, b => panggil('hapusIuran', token, b.ReferensiID))
+        .then(() => {
+          pilihTrxIds.delete(String(o.ID));
+          toast('Pembayaran iuran dan transaksi kas terkait dihapus.', 'sukses');
+          sudahDimuat.dashboard = false;
+          sudahDimuat.iuran = false;
+          if (dIuran) dIuran.segarkan();
+          dTransaksi.segarkan();
+        }).catch(() => {});
+    });
+    return;
+  }
   konfirmasiHapus('Hapus transaksi ' + o.KodeTransaksi + ' (' + rupiah(o.Nominal) + ')? Saldo kas akan dihitung ulang otomatis.', () => {
     dTransaksi.hapusInstan(o, b => panggil('hapusTransaksi', token, b.ID))
       .then(() => {
+        pilihTrxIds.delete(String(o.ID));
         toast('Transaksi dihapus dan saldo dihitung ulang.', 'sukses');
         sudahDimuat.dashboard = false;
         dTransaksi.segarkan();
@@ -1021,6 +1105,29 @@ function inisialisasiKeuangan() {
   });
   $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran(null, null, 'mingguan'));
   $('btn-tambah-iuran-tambahan').addEventListener('click', () => bukaFormIuran(null, null, 'tambahan'));
+  $('cek-semua-iuran').addEventListener('change', e => {
+    const dataHal = (dIuran && dIuran.st && dIuran.st.data ? dIuran.st.data : []).filter(x => x.ID && x.ID !== '…');
+    dataHal.forEach(x => { if (e.target.checked) pilihIuranIds.add(String(x.ID)); else pilihIuranIds.delete(String(x.ID)); });
+    renderIuran(dIuran.st, false);
+  });
+  $('btn-batal-pilih-iuran').addEventListener('click', () => {
+    pilihIuranIds.clear();
+    renderIuran(dIuran.st, false);
+  });
+  $('btn-hapus-banyak-iuran').addEventListener('click', () => {
+    const ids = Array.from(pilihIuranIds);
+    if (!ids.length) return;
+    konfirmasiHapus('Hapus ' + ids.length + ' data pembayaran iuran yang dipilih beserta transaksi kas terkait? Status bayar siswa dan saldo kas akan dihitung ulang otomatis.', async () => {
+      const res = await denganLoading($('btn-hapus-banyak-iuran'), 'Menghapus…', () => panggil('hapusBanyakIuran', token, ids));
+      if (!res) return;
+      pilihIuranIds.clear();
+      toast(res.terhapus + ' pembayaran iuran dihapus & saldo diperbarui.', 'sukses');
+      sudahDimuat.dashboard = false;
+      sudahDimuat.transaksi = false;
+      dIuran.segarkan();
+      if (dTransaksi) dTransaksi.segarkan();
+    });
+  });
   $('rekap-iuran-minggu').addEventListener('change', () => { $('rekap-iuran-minggu').dataset.diubah = '1'; });
 
   const bukaTabIuran = tab => {
@@ -1090,6 +1197,29 @@ function inisialisasiKeuangan() {
   $('filter-trx-dari').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('filter-trx-sampai').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('btn-tambah-transaksi').addEventListener('click', () => bukaFormTransaksi());
+  $('cek-semua-trx').addEventListener('change', e => {
+    const dataHal = (dTransaksi && dTransaksi.st && dTransaksi.st.data ? dTransaksi.st.data : []).filter(x => x.ID && x.ID !== '…');
+    dataHal.forEach(x => { if (e.target.checked) pilihTrxIds.add(String(x.ID)); else pilihTrxIds.delete(String(x.ID)); });
+    renderTransaksi(dTransaksi.st, false);
+  });
+  $('btn-batal-pilih-trx').addEventListener('click', () => {
+    pilihTrxIds.clear();
+    renderTransaksi(dTransaksi.st, false);
+  });
+  $('btn-hapus-banyak-trx').addEventListener('click', () => {
+    const ids = Array.from(pilihTrxIds);
+    if (!ids.length) return;
+    konfirmasiHapus('Hapus ' + ids.length + ' transaksi kas yang dipilih? Jika ada transaksi dari Iuran Siswa, data iurannya juga ikut dihapus agar tetap sinkron dan saldo dihitung ulang otomatis.', async () => {
+      const res = await denganLoading($('btn-hapus-banyak-trx'), 'Menghapus…', () => panggil('hapusBanyakTransaksi', token, ids));
+      if (!res) return;
+      pilihTrxIds.clear();
+      toast(res.terhapus + ' transaksi dihapus & saldo diperbarui.', 'sukses');
+      sudahDimuat.dashboard = false;
+      sudahDimuat.iuran = false;
+      dTransaksi.segarkan();
+      if (dIuran) dIuran.segarkan();
+    });
+  });
 
   $('lap-mode').addEventListener('change', ubahModeLaporan);
   document.querySelectorAll('#chip-lap-mode [data-mode-lap]').forEach(btn => {

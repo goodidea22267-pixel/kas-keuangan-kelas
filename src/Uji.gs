@@ -330,10 +330,24 @@ function ujiIuranDanTransaksi_(t) {
     mode: 'mingguan', bulan: pengaturan.bulanAktif, minggu: 'M3', status: 'belum'
   }));
   if (rMulti && Array.isArray(rMulti.Rincian)) {
-    rMulti.Rincian.forEach(x => hapusIuran(t.admin, x.ID));
+    const idsMulti = rMulti.Rincian.map(x => x.ID);
+    if (t.bendahara) t.ditolak('Iuran & transaksi kas: Bendahara hapus massal iuran → ditolak', hapusBanyakIuran(t.bendahara, idsMulti), /akses/);
+    const resHapusBanyak = t.berhasil('Iuran & transaksi kas: Admin hapus massal 2 iuran sekaligus', hapusBanyakIuran(t.admin, idsMulti));
+    t.cek('Iuran & transaksi kas: hapusBanyakIuran hapus 2 data & kembalikan saldo awal', () =>
+      !!resHapusBanyak && resHapusBanyak.terhapus === 2 && hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji);
   }
-  t.cek('Iuran & transaksi kas: saldo kembali awal sesudah hapus multi-periode', () =>
-    hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji);
+  const trxMass1 = t.ingat(SHEETS.TRANSAKSI, t.berhasil('Iuran & transaksi kas: siapkan trx massal 1', simpanTransaksi(t.bendahara, {
+    Tanggal: hari, Jenis: 'Pengeluaran', ID_Kategori: katKeluar.ID, Nominal: 1200, Keterangan: 'UJI hapus massal 1'
+  })));
+  const trxMass2 = t.ingat(SHEETS.TRANSAKSI, t.berhasil('Iuran & transaksi kas: siapkan trx massal 2', simpanTransaksi(t.bendahara, {
+    Tanggal: hari, Jenis: 'Pengeluaran', ID_Kategori: katKeluar.ID, Nominal: 1300, Keterangan: 'UJI hapus massal 2'
+  })));
+  if (trxMass1 && trxMass2) {
+    if (t.bendahara) t.ditolak('Iuran & transaksi kas: Bendahara hapus massal transaksi → ditolak', hapusBanyakTransaksi(t.bendahara, [trxMass1.ID, trxMass2.ID]), /akses/);
+    const resTrxB = t.berhasil('Iuran & transaksi kas: Admin hapus massal 2 transaksi sekaligus', hapusBanyakTransaksi(t.admin, [trxMass1.ID, trxMass2.ID]));
+    t.cek('Iuran & transaksi kas: hapusBanyakTransaksi hapus 2 data & kembalikan saldo awal', () =>
+      !!resTrxB && resTrxB.terhapus === 2 && hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji);
+  }
 }
 
 function ujiAuditDanLaporan_(t) {
@@ -393,10 +407,13 @@ function ujiTelegram_(t) {
     return p1.indexOf('Pemasukan') !== -1 && p2.indexOf('Pengeluaran') !== -1 &&
       p3.indexOf('Laporan Keuangan') !== -1 && p4.indexOf('Tunggakan') !== -1 && p5.indexOf('999888777') !== -1;
   });
-  t.cek('Notifikasi Telegram: non-Admin & bot ditolak saat mencoba /bayar, /masuk, /keluar, /input', () => {
+  t.cek('Notifikasi Telegram: non-Admin & bot ditolak saat mencoba /bayar, /masuk, /keluar, /hapus, /input', () => {
     const rUser = prosesPerintahAdminTg_('/bayar', 'Test | 5000', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
     const rBot = prosesPerintahAdminTg_('/keluar', '5000 | 1 | Test', { id: 10000002, is_bot: true, username: 'GroupAnonymousBot' }, '12345', true);
-    return !!rUser && rUser.teks.indexOf('⛔') !== -1 && !!rBot && rBot.teks.indexOf('⛔') !== -1;
+    const rHapus = prosesPerintahAdminTg_('/hapus', 'terakhir', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
+    const rHapusYa = prosesPerintahAdminTg_('/hapus_ya', 'TRX:TRX-001', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
+    return !!rUser && rUser.teks.indexOf('⛔') !== -1 && !!rBot && rBot.teks.indexOf('⛔') !== -1 &&
+      !!rHapus && rHapus.teks.indexOf('⛔') !== -1 && !!rHapusYa && rHapusYa.teks.indexOf('⛔') !== -1;
   });
   if (t.siswa) {
     t.ditolak('Notifikasi Telegram: Siswa kirim info tunggakan → ditolak', kirimInfoTunggakanTelegram(t.siswa), /akses/);

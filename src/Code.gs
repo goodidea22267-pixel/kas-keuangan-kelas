@@ -251,8 +251,8 @@ function doPost(e) {
   try {
     const izin = [
       'login', 'keluar', 'cekVersi', 'muatAwal', 'gantiPasswordSaya', 'cekUnik',
-      'daftarIuran', 'simpanIuran', 'simpanIuranMulti', 'hapusIuran', 'rekapIuranSiswa', 'cekTunggakanLengkap', 'detailKuitansi',
-      'daftarTransaksi', 'simpanTransaksi', 'hapusTransaksi', 'ringkasanDashboard', 'laporanKas',
+      'daftarIuran', 'simpanIuran', 'simpanIuranMulti', 'hapusIuran', 'hapusBanyakIuran', 'rekapIuranSiswa', 'cekTunggakanLengkap', 'detailKuitansi',
+      'daftarTransaksi', 'simpanTransaksi', 'hapusTransaksi', 'hapusBanyakTransaksi', 'ringkasanDashboard', 'laporanKas',
       'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
       'simpanPengaturanTelegram', 'ujiNotifTelegram', 'kirimInfoTunggakanTelegram', 'ambilChatIdTelegram',

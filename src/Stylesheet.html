@@ -536,6 +536,24 @@ textarea.input { min-height: 76px; resize: vertical; }
   .toast { top: calc(64px + env(safe-area-inset-top)); left: 12px; right: 12px; max-width: none; }
   .tab-bar-hp { display: none; }
 }
+.ks-aksi-bar { display: flex; gap: 8px; align-items: center; }
+.ks-aksi-bar .ks-tombol-detail { flex: 1; }
+.ks-tombol-hapus {
+  flex: 0 0 auto; border: 1px solid #F7C6C2; background: #FFF5F5; color: #C62828;
+  border-radius: 10px; padding: 9px 12px; font: 13px var(--font); font-weight: 600;
+  cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.ks-tombol-hapus:hover { background: #FEE2E2; border-color: #EF9A9A; }
+.ks-pita-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ks-cek-wrap { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 600; }
+.ks-cek-wrap input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; margin: 0; }
+.bilah-pilih-hapus {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 9px 12px; margin-bottom: 12px; border-radius: 12px;
+  background: #FFF6F4; border: 1px solid #F8CFC6; font-size: 13px;
+}
+.bilah-pilih-hapus .baris-aksi { gap: 8px; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }

@@ -191,7 +191,7 @@ describe("kas-telegram-bridge", () => {
 	});
 
 	it("meneruskan tombol Reply Keyboard baru (Laporan, Pemasukan, Input Admin) ke GAS", () => {
-		for (const label of ["⚠️ Tunggakan", "📈 Pemasukan", "📉 Pengeluaran", "📑 Laporan Kas", "➕ Input Admin"]) {
+		for (const label of ["⚠️ Tunggakan", "📈 Pemasukan", "📉 Pengeluaran", "📑 Laporan Kas", "➕ Input Admin", "🗑️ Hapus Data"]) {
 			const result = inspectTelegramUpdate({
 				update_id: 603,
 				message: {

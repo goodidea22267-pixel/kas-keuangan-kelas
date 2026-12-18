@@ -177,18 +177,32 @@ textarea.input { min-height: 76px; resize: vertical; }
 .btn-profil {
   display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px;
   border: 1px solid var(--border); border-radius: 999px; background: #F4F9FA;
-  color: var(--teks); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; transition: background-color .15s;
+  color: var(--teks); font: inherit; font-weight: 600; font-size: 13px; cursor: pointer;
+  transition: background-color .18s ease, border-color .18s ease, box-shadow .18s ease;
 }
-.btn-profil:hover { background: var(--primary-soft); }
+.btn-profil:hover { background: var(--primary-soft); border-color: var(--border-kuat); }
+.btn-profil[aria-expanded="true"] { background: var(--primary-soft); border-color: var(--primary); box-shadow: 0 0 0 3px rgba(11, 110, 117, 0.12); }
+.panah-profil {
+  display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1;
+  color: var(--teks-redup); transform-origin: center;
+  transition: transform .24s cubic-bezier(.22, 1, .36, 1), color .18s ease;
+}
+.btn-profil:hover .panah-profil { transform: translateY(1.5px); color: var(--primary); }
+.btn-profil[aria-expanded="true"] .panah-profil { transform: rotate(180deg); color: var(--primary); }
 .avatar-bulat {
   width: 30px; height: 30px; border-radius: 999px; background: var(--primary); color: #FFFFFF;
   display: inline-flex; align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; letter-spacing: .3px; flex-shrink: 0;
+}
+@keyframes munculMenuProfil {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .menu-profil {
   position: absolute; right: 0; top: calc(100% + 8px); width: 224px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
   box-shadow: 0 12px 30px rgba(14, 52, 58, 0.14); padding: 10px; z-index: 55;
   display: flex; flex-direction: column; gap: 6px;
+  transform-origin: top right; animation: munculMenuProfil .18s cubic-bezier(.22, 1, .36, 1);
 }
 .menu-profil-info { padding: 4px 6px 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
 .menu-profil .tombol { width: 100%; justify-content: flex-start; min-height: 36px; font-size: 13px; }

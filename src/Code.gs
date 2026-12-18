@@ -255,7 +255,7 @@ function doPost(e) {
       'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
       'simpanPengaturanTelegram', 'ujiNotifTelegram', 'ambilChatIdTelegram',
-      'aktifkanWebhookTelegram', 'nonaktifkanWebhookTelegram',
+      'aktifkanWebhookTelegram', 'nonaktifkanWebhookTelegram', 'cekStatusBotTelegram',
       'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna'
     ];
     const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : null;

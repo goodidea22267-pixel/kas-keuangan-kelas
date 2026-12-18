@@ -428,6 +428,22 @@ function inisialisasiMaster() {
     }
   });
 
+  $('btn-cek-bot-tg').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-cek-bot-tg'), 'Mengecek…', () => panggil('cekStatusBotTelegram', token));
+    if (!res) return;
+    const baris = (lbl, val) => el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, lbl), el('strong', {}, val));
+    bukaModal('Status Bot Telegram', el('div', {},
+      el('div', { class: 'kuitansi-kotak' },
+        baris('Nama & Username Bot', res.botNama + ' (' + res.botUsername + ')'),
+        baris('Akses Pesan Grup (Privacy Off)', res.bisaBacaGrup ? 'Ya (Aktif)' : 'Belum (jadikan Admin grup atau /setprivacy Disable)'),
+        baris('Webhook Bot Tanya Kas', res.webhookTerpasang ? 'Terpasang ke aplikasi ini' : 'Belum terpasang — klik Aktifkan Bot Tanya Kas'),
+        baris('Antrean Pesan Belum Diproses', String(res.antreanUpdate)),
+        baris('Pesan Error Telegram Terakhir', res.errorTerakhir || 'Tidak ada'),
+        baris('Perintah Masuk Terakhir', res.logTerakhir)),
+      el('div', { class: 'aksi-modal' },
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: tutupModal }, 'Tutup'))));
+  });
+
   $('btn-ambil-cid').addEventListener('click', async () => {
     const daftar = await denganLoading($('btn-ambil-cid'), 'Mencari…', () => panggil('ambilChatIdTelegram', token));
     if (!daftar || !daftar.length) return;

@@ -870,6 +870,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <div class="baris-aksi">
               <button type="submit" id="btn-simpan-tg" class="tombol tombol-utama">Simpan Pengaturan Telegram</button>
               <button type="button" id="btn-webhook-tg" class="tombol">Aktifkan Bot Tanya Kas</button>
+              <button type="button" id="btn-cek-bot-tg" class="tombol">Cek Status Bot</button>
               <button type="button" id="btn-ambil-cid" class="tombol">Ambil Chat ID Otomatis</button>
             </div>
           </form>
@@ -2621,6 +2622,22 @@ function inisialisasiMaster() {
       isiFormTg();
       toast(tgApp.webhookAktif ? 'Bot Tanya Kas aktif! Coba ketik /saldo atau /bantuan di Telegram.' : 'Bot Tanya Kas dinonaktifkan.', 'sukses');
     }
+  });
+
+  $('btn-cek-bot-tg').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-cek-bot-tg'), 'Mengecek…', () => panggil('cekStatusBotTelegram', token));
+    if (!res) return;
+    const baris = (lbl, val) => el('div', { class: 'kuitansi-garis' }, el('span', { class: 'redup' }, lbl), el('strong', {}, val));
+    bukaModal('Status Bot Telegram', el('div', {},
+      el('div', { class: 'kuitansi-kotak' },
+        baris('Nama & Username Bot', res.botNama + ' (' + res.botUsername + ')'),
+        baris('Akses Pesan Grup (Privacy Off)', res.bisaBacaGrup ? 'Ya (Aktif)' : 'Belum (jadikan Admin grup atau /setprivacy Disable)'),
+        baris('Webhook Bot Tanya Kas', res.webhookTerpasang ? 'Terpasang ke aplikasi ini' : 'Belum terpasang — klik Aktifkan Bot Tanya Kas'),
+        baris('Antrean Pesan Belum Diproses', String(res.antreanUpdate)),
+        baris('Pesan Error Telegram Terakhir', res.errorTerakhir || 'Tidak ada'),
+        baris('Perintah Masuk Terakhir', res.logTerakhir)),
+      el('div', { class: 'aksi-modal' },
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: tutupModal }, 'Tutup'))));
   });
 
   $('btn-ambil-cid').addEventListener('click', async () => {

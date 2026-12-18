@@ -335,6 +335,7 @@ function ujiTelegram_(t) {
     t.ditolak('Notifikasi Telegram: Bendahara kirim tes Telegram → ditolak', ujiNotifTelegram(t.bendahara, '123456789'), /akses/);
     t.ditolak('Notifikasi Telegram: Bendahara ambil Chat ID → ditolak', ambilChatIdTelegram(t.bendahara), /akses/);
     t.ditolak('Notifikasi Telegram: Bendahara aktifkan webhook bot → ditolak', aktifkanWebhookTelegram(t.bendahara), /akses/);
+    t.ditolak('Notifikasi Telegram: Bendahara cek status bot → ditolak', cekStatusBotTelegram(t.bendahara), /akses/);
   }
   if (t.admin) {
     t.ditolak('Notifikasi Telegram: Chat ID bukan angka → ditolak', simpanPengaturanTelegram(t.admin, { aktif: 'Ya', chatId: 'bukan_angka' }), /tidak valid/);

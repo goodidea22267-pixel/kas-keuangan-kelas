@@ -75,15 +75,34 @@
 
   <!-- ===== BLOK: LAYOUT ===== -->
   <div id="halaman-utama" class="layout disembunyikan">
-    <aside class="sidebar">
-      <div class="merek-sidebar">
-        <div class="merek-baris">
-          <span class="logo-kotak logo-hijau"><svg class="ikon"><use href="#i-dompet"></use></svg></span>
-          <strong>Kas keuangan kelas</strong>
+    <header class="topbar-app">
+      <div class="topbar-kiri">
+        <span class="logo-kotak logo-hijau"><svg class="ikon"><use href="#i-dompet"></use></svg></span>
+        <strong>Kas keuangan kelas</strong>
+      </div>
+      <div class="topbar-kanan">
+        <button type="button" id="btn-profil-atas" class="btn-profil" aria-expanded="false" aria-haspopup="true">
+          <span id="avatar-atas" class="avatar-bulat">AK</span>
+          <span id="nama-profil-atas">Akun</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div id="menu-profil-atas" class="menu-profil disembunyikan">
+          <div class="menu-profil-info">
+            <span id="info-nama" class="teks-tebal"></span>
+            <span id="info-peran" class="badge"></span>
+          </div>
+          <button type="button" id="btn-ganti-pw-hp" class="tombol"><svg class="ikon"><use href="#i-kunci"></use></svg><span>Ganti Password</span></button>
+          <button type="button" id="btn-keluar-hp" class="tombol tombol-bahaya-teks"><svg class="ikon"><use href="#i-keluar"></use></svg><span>Keluar</span></button>
         </div>
-        <div class="info-akun">
-          <span id="info-nama" class="teks-tebal"></span>
-          <span id="info-peran" class="badge"></span>
+      </div>
+    </header>
+
+    <aside class="sidebar">
+      <div class="kartu-periode-sb">
+        <strong>Kas keuangan kelas</strong>
+        <span id="sb-periode-teks">Periode aktif</span>
+        <div class="info-akun-sb">
+          <span id="info-peran-hp" class="badge kecil"></span>
         </div>
       </div>
       <nav class="nav-sidebar" aria-label="Menu utama">
@@ -103,95 +122,118 @@
       </div>
     </aside>
 
-    <header class="bilah-atas-hp">
-      <div class="merek-hp">
-        <strong>Kas keuangan kelas</strong>
-        <span id="info-peran-hp" class="badge kecil"></span>
-      </div>
-      <div class="aksi-hp">
-        <button type="button" id="btn-ganti-pw-hp" class="tombol kecil" aria-label="Ganti Password"><svg class="ikon"><use href="#i-kunci"></use></svg></button>
-        <button type="button" id="btn-keluar-hp" class="tombol tombol-bahaya-teks kecil" aria-label="Keluar"><svg class="ikon"><use href="#i-keluar"></use></svg></button>
-      </div>
-    </header>
-
     <main class="area-konten">
+      <div class="sub-kepala-hp">
+        <div>
+          <strong>Kas keuangan kelas</strong>
+          <span id="hp-sub-periode">Ringkasan kas kelas</span>
+        </div>
+        <span class="ikon-sub-hp"><svg class="ikon"><use href="#i-iuran"></use></svg></span>
+      </div>
+
+      <section class="hero-kas-banner" aria-label="Ringkasan Saldo Kas">
+        <div class="hero-kiri">
+          <span id="hero-avatar" class="hero-avatar">AK</span>
+          <div class="hero-saldo-grup">
+            <div class="hero-meta-baris">
+              <span id="hero-peran" class="hero-pill-peran">Akun</span>
+              <span>Saldo Kas Saat Ini</span>
+            </div>
+            <strong id="stat-saldo" class="hero-angka-saldo">-</strong>
+            <span id="stat-saldo-ket" class="hero-sub-ket">Otomatis dari arus kas</span>
+          </div>
+        </div>
+        <div class="hero-tengah">
+          <div class="hero-stat-item">
+            <span class="hero-stat-lbl">Siswa Aktif</span>
+            <strong id="hero-siswa-aktif" class="hero-stat-val">-</strong>
+          </div>
+          <div class="hero-stat-item">
+            <span class="hero-stat-lbl">Belum Bayar Minggu Ini</span>
+            <strong id="hero-belum-bayar" class="hero-stat-val">-</strong>
+            <span id="stat-iuran-bulan" class="disembunyikan">-</span>
+            <span id="stat-iuran-ket" class="disembunyikan">-</span>
+          </div>
+        </div>
+        <div class="hero-kanan">
+          <button type="button" id="btn-hero-laporan" class="tombol btn-hero-putih" data-roles="Admin,Guru,Bendahara">Lihat Laporan →</button>
+        </div>
+        <div id="hero-preview-hp" class="hero-preview-hp disembunyikan"></div>
+      </section>
+
+      <nav class="strip-nav-hp" aria-label="Menu cepat HP">
+        <button type="button" class="nav-hp-item" data-menu="dashboard" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-dashboard"></use></svg></div><span>Dashboard</span></button>
+        <button type="button" class="nav-hp-item" data-menu="iuran" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-iuran"></use></svg></div><span>Iuran</span></button>
+        <button type="button" class="nav-hp-item" data-menu="transaksi" data-roles="Admin,Guru,Bendahara,Siswa"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-transaksi"></use></svg></div><span>Kas</span></button>
+        <button type="button" class="nav-hp-item" data-menu="siswa" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-siswa"></use></svg></div><span>Siswa</span></button>
+        <button type="button" class="nav-hp-item" data-menu="laporan" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-laporan"></use></svg></div><span>Laporan</span></button>
+        <button type="button" class="nav-hp-item" data-menu="backup" data-roles="Admin,Guru"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-backup"></use></svg></div><span>Pengaturan</span></button>
+      </nav>
+
       <!-- ===== BLOK: MENU_DASHBOARD ===== -->
       <section id="menu-dashboard" class="menu">
-        <div class="kepala-halaman">
-          <div>
-            <h2>Dashboard</h2>
-            <p class="redup kecil" id="dash-periode">Ringkasan kas kelas</p>
-          </div>
-          <span id="dash-tanda-segar" class="redup kecil"></span>
+        <div class="tab-grup">
+          <button type="button" id="tab-dash-ringkas" class="tab-item aktif">Ringkasan</button>
+          <button type="button" id="tab-dash-belum" class="tab-item" data-roles="Admin,Guru,Bendahara">Belum Bayar Minggu Ini</button>
+          <span id="dash-tanda-segar" class="redup kecil" style="margin-left:auto;align-self:center;padding-bottom:4px"></span>
         </div>
+        <p class="redup kecil" id="dash-periode" style="margin-bottom:12px">Ringkasan kas kelas</p>
 
         <div id="kartu-kas-kurang" class="kartu kartu-peringatan disembunyikan" data-kosongkan></div>
         <div id="kartu-status-siswa" class="kartu kartu-sorot disembunyikan" data-kosongkan></div>
 
-        <div class="strip-angka strip-dash">
-          <div class="kartu kartu-angka kartu-hero-saldo">
-            <div class="kepala-stat">
-              <span class="label-angka">Saldo Kas Saat Ini</span>
-              <svg class="ikon"><use href="#i-dompet"></use></svg>
-            </div>
-            <strong id="stat-saldo" class="nilai-angka nilai-besar">-</strong>
-            <span id="stat-saldo-ket" class="kecil ket-hero">Otomatis dari arus kas</span>
-          </div>
-          <div class="kartu kartu-angka">
-            <div class="kepala-stat">
-              <span class="label-angka">Total Pemasukan Bulan Ini</span>
-              <svg class="ikon teks-sukses"><use href="#i-masuk"></use></svg>
-            </div>
-            <strong id="stat-masuk-bulan" class="nilai-angka teks-sukses">-</strong>
-            <span id="stat-masuk-total" class="redup kecil">-</span>
-          </div>
-          <div class="kartu kartu-angka">
-            <div class="kepala-stat">
-              <span class="label-angka">Total Pengeluaran Bulan Ini</span>
-              <svg class="ikon redup"><use href="#i-keluar-panah"></use></svg>
-            </div>
-            <strong id="stat-keluar-bulan" class="nilai-angka">-</strong>
-            <span id="stat-keluar-total" class="redup kecil">-</span>
-          </div>
-          <div class="kartu kartu-angka">
-            <div class="kepala-stat">
-              <span class="label-angka">Kas Minggu Ini</span>
-              <svg class="ikon teks-sukses"><use href="#i-siswa"></use></svg>
-            </div>
-            <strong id="stat-iuran-bulan" class="nilai-angka">-</strong>
-            <span id="stat-iuran-ket" class="redup kecil">-</span>
-          </div>
-        </div>
-
-        <div class="grid-dash">
-          <div class="kartu">
-            <div class="kepala-kartu">
-              <div>
-                <h3>Pemasukan vs Pengeluaran (6 Bulan Terakhir)</h3>
-                <p class="redup kecil">Perbandingan arus kas masuk dan keluar bulanan</p>
+        <div id="blok-dash-ringkas">
+          <div class="strip-kpi-2">
+            <div class="kartu kartu-kpi">
+              <div class="kpi-teks">
+                <span class="label-angka">Pemasukan Bulan Ini</span>
+                <strong id="stat-masuk-bulan" class="nilai-angka">-</strong>
+                <span id="stat-masuk-total" class="redup kecil">-</span>
               </div>
-              <span id="grafik-status" class="redup kecil"></span>
+              <span class="ikon-kpi ikon-kpi-masuk"><svg class="ikon"><use href="#i-masuk"></use></svg></span>
             </div>
-            <div class="bungkus-grafik">
-              <canvas id="grafik-kas" height="230"></canvas>
+            <div class="kartu kartu-kpi">
+              <div class="kpi-teks">
+                <span class="label-angka">Pengeluaran Bulan Ini</span>
+                <strong id="stat-keluar-bulan" class="nilai-angka">-</strong>
+                <span id="stat-keluar-total" class="redup kecil">-</span>
+              </div>
+              <span class="ikon-kpi ikon-kpi-keluar"><svg class="ikon"><use href="#i-keluar-panah"></use></svg></span>
             </div>
           </div>
 
-          <div class="kartu">
-            <div class="kepala-kartu">
-              <div>
-                <h3>Pengeluaran per Kategori</h3>
-                <p id="ket-donut-bulan" class="redup kecil">Distribusi bulan berjalan</p>
+          <div class="grid-dash">
+            <div class="kartu">
+              <div class="kepala-kartu">
+                <div>
+                  <h3>Pemasukan vs Pengeluaran (6 Bulan Terakhir)</h3>
+                  <p class="redup kecil">Perbandingan arus kas masuk dan keluar bulanan</p>
+                </div>
+                <span id="grafik-status" class="redup kecil"></span>
+              </div>
+              <div class="bungkus-grafik">
+                <canvas id="grafik-kas" height="230"></canvas>
               </div>
             </div>
-            <div class="bungkus-donut">
-              <canvas id="grafik-kategori" height="170"></canvas>
-              <div class="donut-tengah">
-                <strong id="donut-total">Rp 0</strong>
-                <span class="redup kecil">Total Keluar</span>
+
+            <div class="kartu">
+              <div class="kepala-kartu">
+                <div>
+                  <h3>Pengeluaran per Kategori</h3>
+                  <p id="ket-donut-bulan" class="redup kecil">Distribusi bulan berjalan</p>
+                </div>
+              </div>
+              <div class="donut-split">
+                <div class="bungkus-donut">
+                  <canvas id="grafik-kategori" height="156"></canvas>
+                  <div class="donut-tengah">
+                    <strong id="donut-total">Rp 0</strong>
+                    <span class="redup">Total Keluar</span>
+                  </div>
+                </div>
+                <div id="daftar-kat-keluar" class="daftar-kat-keluar" data-kosongkan></div>
               </div>
             </div>
-            <div id="daftar-kat-keluar" class="daftar-kat-keluar" data-kosongkan></div>
           </div>
         </div>
 
@@ -199,14 +241,14 @@
           <div class="kepala-kartu">
             <div>
               <div class="baris-judul-badge">
-                <h3>Belum Bayar Iuran Minggu Ini</h3>
+                <h3>Daftar Belum Bayar Minggu Ini</h3>
                 <span id="badge-belum-lunas" class="badge badge-peringatan">0 Siswa</span>
               </div>
               <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas minggu ini.</p>
             </div>
             <div class="baris-aksi">
               <button type="button" id="btn-lihat-rekap-dash" class="tombol kecil">Lihat Rekap</button>
-              <button type="button" id="btn-catat-dash" class="tombol tombol-utama kecil" data-roles="Admin,Bendahara">+ Catat Pembayaran</button>
+              <button type="button" id="btn-catat-dash" class="tombol tombol-tautan kecil" data-roles="Admin,Bendahara">Catat Pembayaran</button>
             </div>
           </div>
           <div class="pembungkus-tabel">

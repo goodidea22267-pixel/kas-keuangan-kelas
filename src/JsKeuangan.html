@@ -20,6 +20,22 @@ function renderDashboard(r, dariLokal) {
   $('stat-keluar-total').textContent = 'Total semua: ' + rupiah(r.totalKeluar);
   $('stat-iuran-bulan').textContent = r.jmlLunas + ' / ' + r.totalSiswa + ' Lunas';
   $('stat-iuran-ket').textContent = r.jmlBelumLunas + ' belum lunas (' + mingguLbl + ')';
+  $('hero-siswa-aktif').textContent = String(r.totalSiswa || 0);
+  $('hero-belum-bayar').textContent = String(r.jmlBelumLunas || 0);
+  $('sb-periode-teks').textContent = mingguLbl;
+  $('hp-sub-periode').textContent = 'Periode ' + mingguLbl;
+
+  const prevHp = $('hero-preview-hp');
+  if (pengguna && pengguna.role !== 'Siswa' && r.belumLunas && r.belumLunas.length) {
+    const p0 = r.belumLunas[0];
+    prevHp.classList.remove('disembunyikan');
+    prevHp.replaceChildren(
+      el('div', {}, el('strong', {}, p0.NamaSiswa), el('span', {}, mingguLbl)),
+      el('div', { style: 'display:flex;align-items:center;gap:8px' }, badgeStatus(p0.Status), el('strong', {}, rupiah(p0.Kurang))));
+  } else {
+    prevHp.classList.add('disembunyikan');
+    prevHp.replaceChildren();
+  }
 
   const kartuKurang = $('kartu-kas-kurang');
   if (r.kasKurang) {
@@ -106,14 +122,14 @@ async function gambarGrafikKas(g) {
       data: {
         labels: g.label,
         datasets: [
-          { label: 'Pemasukan', data: g.masuk, backgroundColor: '#16A34A', borderRadius: 6, barPercentage: 0.7 },
-          { label: 'Pengeluaran', data: g.keluar, backgroundColor: '#4B5563', borderRadius: 6, barPercentage: 0.7 }
+          { label: 'Pemasukan', data: g.masuk, backgroundColor: '#0F9AA6', borderRadius: 6, barPercentage: 0.7 },
+          { label: 'Pengeluaran', data: g.keluar, backgroundColor: '#F97332', borderRadius: 6, barPercentage: 0.7 }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false,
         plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true } } },
-        scales: { y: { beginAtZero: true, grid: { color: '#ECF4EE' } }, x: { grid: { display: false } } }
+        scales: { y: { beginAtZero: true, grid: { color: '#EBF3F5' } }, x: { grid: { display: false } } }
       }
     });
   } catch (e) {
@@ -122,14 +138,14 @@ async function gambarGrafikKas(g) {
 }
 
 async function gambarGrafikKategori(daftar) {
-  const warna = ['#117A37', '#22C55E', '#4B5563', '#9CA3AF', '#15803D', '#86EFAC'];
+  const warna = ['#0F9AA6', '#F97332', '#FACC15', '#7A8A94', '#22C55E', '#38BDF8'];
   const listEl = $('daftar-kat-keluar');
   if (!daftar.length) {
     listEl.replaceChildren(el('p', { class: 'redup kecil', style: 'text-align:center' }, 'Belum ada pengeluaran bulan ini.'));
   } else {
     listEl.replaceChildren(...daftar.slice(0, 6).map((k, i) => el('div', { class: 'baris-kat' },
       el('span', { class: 'nama-kat' }, el('span', { class: 'titik-kat', style: 'background:' + warna[i % warna.length] }), k.nama),
-      el('strong', { class: 'rata-kanan' }, rupiah(k.total) + ' (' + k.persen + '%)'))));
+      el('strong', { class: 'rata-kanan' }, k.persen + '%'))));
   }
   try {
     await muatChart();
@@ -140,7 +156,7 @@ async function gambarGrafikKategori(daftar) {
       type: 'doughnut',
       data: {
         labels: ada ? daftar.map(k => k.nama) : ['Belum ada'],
-        datasets: [{ data: ada ? daftar.map(k => k.total) : [1], backgroundColor: ada ? daftar.map((_, i) => warna[i % warna.length]) : ['#E5EFE8'], borderWidth: 0 }]
+        datasets: [{ data: ada ? daftar.map(k => k.total) : [1], backgroundColor: ada ? daftar.map((_, i) => warna[i % warna.length]) : ['#E6F0F2'], borderWidth: 0 }]
       },
       options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: ada } } }
     });

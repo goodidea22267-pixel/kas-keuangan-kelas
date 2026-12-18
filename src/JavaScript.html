@@ -498,11 +498,22 @@ function bukaGantiPassword() {
   bukaModal('Ganti Password', f);
 }
 
+function inisialNama(nama) {
+  const bagian = String(nama || 'AK').trim().split(/\s+/).filter(Boolean);
+  if (bagian.length >= 2) return (bagian[0][0] + bagian[1][0]).toUpperCase();
+  return String(bagian[0] || 'AK').slice(0, 2).toUpperCase();
+}
+
 function terapkanHakTampilan() {
   if (!pengguna) return;
+  const ini = inisialNama(pengguna.nama || pengguna.role);
   $('info-nama').textContent = pengguna.nama;
   $('info-peran').textContent = pengguna.role;
   $('info-peran-hp').textContent = pengguna.role;
+  $('avatar-atas').textContent = ini;
+  $('hero-avatar').textContent = ini;
+  $('nama-profil-atas').textContent = pengguna.role;
+  $('hero-peran').textContent = pengguna.role;
   document.querySelectorAll('[data-roles]').forEach(e => {
     const roles = e.dataset.roles.split(',').map(s => s.trim());
     e.classList.toggle('disembunyikan', !roles.includes(pengguna.role));
@@ -581,14 +592,44 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.activeElement && sb.contains(document.activeElement)) document.activeElement.blur();
   };
   if (sb) sb.addEventListener('mouseleave', () => sb.classList.remove('tutup-sementara'));
+
+  const menuProfil = $('menu-profil-atas');
+  const btnProfil = $('btn-profil-atas');
+  const tutupMenuProfil = () => {
+    if (!menuProfil) return;
+    menuProfil.classList.add('disembunyikan');
+    if (btnProfil) btnProfil.setAttribute('aria-expanded', 'false');
+  };
+  if (btnProfil && menuProfil) {
+    btnProfil.addEventListener('click', e => {
+      e.stopPropagation();
+      const buka = menuProfil.classList.toggle('disembunyikan');
+      btnProfil.setAttribute('aria-expanded', buka ? 'false' : 'true');
+    });
+    document.addEventListener('click', e => {
+      if (!menuProfil.classList.contains('disembunyikan') && !menuProfil.contains(e.target) && !btnProfil.contains(e.target)) {
+        tutupMenuProfil();
+      }
+    });
+  }
+
+  const aturTabDash = fokusBelum => {
+    $('tab-dash-ringkas').classList.toggle('aktif', !fokusBelum);
+    $('tab-dash-belum').classList.toggle('aktif', fokusBelum);
+    $('blok-dash-ringkas').classList.toggle('disembunyikan', fokusBelum);
+  };
+  $('tab-dash-ringkas').addEventListener('click', () => aturTabDash(false));
+  $('tab-dash-belum').addEventListener('click', () => aturTabDash(true));
+  $('btn-hero-laporan').addEventListener('click', () => bukaMenu('laporan'));
+
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
     bukaMenu(b.dataset.menu);
     if (sb && sb.contains(b)) tutupSidebarSementara();
   }));
   $('btn-ganti-pw').addEventListener('click', () => { tutupSidebarSementara(); bukaGantiPassword(); });
-  $('btn-ganti-pw-hp').addEventListener('click', bukaGantiPassword);
+  $('btn-ganti-pw-hp').addEventListener('click', () => { tutupMenuProfil(); bukaGantiPassword(); });
   $('btn-keluar').addEventListener('click', () => { tutupSidebarSementara(); keluarKeLogin(); });
-  $('btn-keluar-hp').addEventListener('click', () => keluarKeLogin());
+  $('btn-keluar-hp').addEventListener('click', () => { tutupMenuProfil(); keluarKeLogin(); });
   $('btn-lainnya-hp').addEventListener('click', bukaSheetLainnya);
   inisialisasiKeuangan();
   inisialisasiMaster();

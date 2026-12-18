@@ -3012,7 +3012,7 @@ function renderSiswa(st, dariLokal) {
           el('div', { class: 'ks-info' },
             el('div', { class: 'ks-nama' }, o.NamaSiswa),
             el('div', { class: 'ks-meta' }, 'NIS: ' + (o.NIS || '-') + ' · ' + (o.Kelas || '-')),
-            el('div', { class: 'ks-meta' }, (o.NoHP || 'No HP belum diisi') + (o.UsernameAkun ? ' · @' + o.UsernameAkun : '')))),
+            o.UsernameAkun ? el('div', { class: 'ks-meta' }, 'Akun: @' + o.UsernameAkun) : '')),
         el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailSiswa(o) }, 'Lihat Detail')));
   }));
 }
@@ -3027,26 +3027,14 @@ function bukaDetailSiswa(o) {
   const barProg = el('div', { class: 'detail-prog-isi', style: 'width:0%' });
   const totalSetorLbl = el('div', { class: 'redup kecil' }, 'Total setoran ' + blnAktif + ': …');
 
-  const telBersih = String(o.NoHP || '').replace(/[^0-9+]/g, '');
-  const kartuKontak = el('div', { class: 'detail-kartu-putih' },
-    el('div', { class: 'detail-entitas' },
-      el('div', { class: 'detail-entitas-kiri' },
-        el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
-        el('div', {},
-          el('div', { class: 'redup kecil' }, 'Kontak Siswa / Wali'),
-          el('strong', {}, o.NoHP || 'Belum diisi'),
-          o.UsernameAkun ? el('div', { class: 'redup kecil' }, 'Akun login: ' + o.UsernameAkun) : '')),
-      telBersih ? el('a', { class: 'detail-tautan', href: 'tel:' + telBersih }, 'Hubungi >') : ''));
-
   const hero = [
     kepalaDetailHero('', badgeStatus(o.Status)),
     el('div', {},
       el('div', { class: 'detail-sub-label' }, 'Data Siswa'),
       el('h3', { class: 'detail-judul' }, o.NamaSiswa),
-      el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-'))),
+      el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-') + (o.UsernameAkun ? (' · @' + o.UsernameAkun) : ''))),
     el('div', { class: 'detail-banner-kuning' },
       !infoKas.aktif ? 'Status Siswa: Nonaktif' : infoKas.labelPita),
-    kartuKontak,
     el('div', { class: 'detail-kartu-putih' },
       el('h4', {}, 'Rincian Iuran Bulan ' + blnAktif),
       wadahRincian)
@@ -3123,7 +3111,6 @@ function bukaFormSiswa(o, isian, galat) {
     medan('NIS', el('input', { class: 'input', name: 'NIS', value: v.NIS || '', required: '', maxlength: '30', 'data-unik': 'SISWA.NIS' })),
     medan('Nama Siswa', el('input', { class: 'input', name: 'NamaSiswa', value: v.NamaSiswa || '', required: '', maxlength: '120' })),
     medan('Kelas', el('input', { class: 'input', name: 'Kelas', value: v.Kelas || '', required: '', maxlength: '50' })),
-    medan('No HP', el('input', { class: 'input', name: 'NoHP', type: 'tel', value: v.NoHP || '', 'data-pola': 'hp' })),
     medan('Tautkan Akun Login Siswa', selAkun, 'Buat akun ber-peran Siswa di Kelola Pengguna agar bisa ditautkan.'),
     medan('Status', selStatus),
     el('div', { class: 'aksi-modal' },

@@ -206,7 +206,7 @@ function buatDaftar(endpoint, render, kunciSimpan, namaTabel, opsi) {
 const KUNCI_MENU = AWALAN_LOKAL + 'menu';
 function bolehAksesMenu(id) {
   if (!pengguna) return false;
-  const b = document.querySelector('.nav-sidebar [data-menu="' + id + '"]');
+  const b = document.querySelector('[data-menu="' + id + '"]');
   if (!b) return false;
   const roles = (b.dataset.roles || '').split(',').map(s => s.trim()).filter(Boolean);
   return !roles.length || roles.includes(pengguna.role);
@@ -640,6 +640,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
     bukaMenu(b.dataset.menu);
     if (sb && sb.contains(b)) tutupSidebarSementara();
+    if (menuProfil && menuProfil.contains(b)) tutupMenuProfil();
   }));
   $('btn-ganti-pw').addEventListener('click', () => { tutupSidebarSementara(); bukaGantiPassword(); });
   $('btn-ganti-pw-hp').addEventListener('click', () => { tutupMenuProfil(); bukaGantiPassword(); });

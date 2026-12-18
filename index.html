@@ -205,14 +205,16 @@ textarea.input { min-height: 76px; resize: vertical; }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .menu-profil {
-  position: absolute; right: 0; top: calc(100% + 8px); width: 224px;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
-  box-shadow: 0 12px 30px rgba(14, 52, 58, 0.14); padding: 10px; z-index: 55;
+  position: absolute; right: 0; top: calc(100% + 8px); width: 252px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 12px 30px rgba(14, 52, 58, 0.15); padding: 10px; z-index: 55;
   display: flex; flex-direction: column; gap: 6px;
   transform-origin: top right; animation: munculMenuProfil .18s cubic-bezier(.22, 1, .36, 1);
 }
 .menu-profil-info { padding: 4px 6px 8px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
-.menu-profil .tombol { width: 100%; justify-content: flex-start; min-height: 36px; font-size: 13px; }
+.menu-profil-pisah { height: 1px; background: var(--border); margin: 2px 0; }
+.menu-profil .tombol { width: 100%; justify-content: flex-start; min-height: 36px; font-size: 13px; border-radius: 10px; }
+.menu-profil .tombol.aktif { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
 
 /* Layout utama + Sidebar mini hover-expand */
 .layout { display: flex; min-height: 100vh; padding-top: 60px; padding-left: 72px; }
@@ -583,6 +585,9 @@ textarea.input { min-height: 76px; resize: vertical; }
             <span id="info-nama" class="teks-tebal"></span>
             <span id="info-peran" class="badge"></span>
           </div>
+          <button type="button" class="tombol" data-menu="backup" data-roles="Admin,Guru"><svg class="ikon"><use href="#i-backup"></use></svg><span>Backup & Pengaturan</span></button>
+          <button type="button" class="tombol" data-menu="pengguna" data-roles="Admin"><svg class="ikon"><use href="#i-pengguna"></use></svg><span>Kelola Pengguna</span></button>
+          <div class="menu-profil-pisah" data-roles="Admin,Guru"></div>
           <button type="button" id="btn-ganti-pw-hp" class="tombol"><svg class="ikon"><use href="#i-kunci"></use></svg><span>Ganti Password</span></button>
           <button type="button" id="btn-keluar-hp" class="tombol tombol-bahaya-teks"><svg class="ikon"><use href="#i-keluar"></use></svg><span>Keluar</span></button>
         </div>
@@ -605,8 +610,6 @@ textarea.input { min-height: 76px; resize: vertical; }
         <button type="button" class="nav-item" title="Data Siswa" data-menu="siswa" data-roles="Admin,Guru,Bendahara"><svg class="ikon"><use href="#i-siswa"></use></svg><span>Data Siswa</span></button>
         <button type="button" class="nav-item" title="Kategori Kas" data-menu="kategori" data-roles="Admin,Guru,Bendahara"><svg class="ikon"><use href="#i-kategori"></use></svg><span>Kategori Kas</span></button>
         <button type="button" class="nav-item" title="Audit Log" data-menu="audit" data-roles="Admin,Guru"><svg class="ikon"><use href="#i-audit"></use></svg><span>Audit Log</span></button>
-        <button type="button" class="nav-item" title="Backup & Pengaturan" data-menu="backup" data-roles="Admin,Guru"><svg class="ikon"><use href="#i-backup"></use></svg><span>Backup & Pengaturan</span></button>
-        <button type="button" class="nav-item" title="Kelola Pengguna" data-menu="pengguna" data-roles="Admin"><svg class="ikon"><use href="#i-pengguna"></use></svg><span>Kelola Pengguna</span></button>
       </nav>
       <div class="aksi-sidebar">
         <button type="button" id="btn-ganti-pw" title="Ganti Password" class="tombol lebar-penuh"><svg class="ikon"><use href="#i-kunci"></use></svg><span>Ganti Password</span></button>
@@ -661,8 +664,6 @@ textarea.input { min-height: 76px; resize: vertical; }
         <button type="button" class="nav-hp-item" data-menu="kategori" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-kategori"></use></svg></div><span>Kategori</span></button>
         <button type="button" class="nav-hp-item" data-menu="laporan" data-roles="Admin,Guru,Bendahara"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-laporan"></use></svg></div><span>Laporan</span></button>
         <button type="button" class="nav-hp-item" data-menu="audit" data-roles="Admin,Guru"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-audit"></use></svg></div><span>Audit</span></button>
-        <button type="button" class="nav-hp-item" data-menu="backup" data-roles="Admin,Guru"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-backup"></use></svg></div><span>Pengaturan</span></button>
-        <button type="button" class="nav-hp-item" data-menu="pengguna" data-roles="Admin"><div class="nav-hp-ikon"><svg class="ikon"><use href="#i-pengguna"></use></svg></div><span>Pengguna</span></button>
       </nav>
 
       <!-- ===== BLOK: MENU_DASHBOARD ===== -->
@@ -1536,7 +1537,7 @@ function buatDaftar(endpoint, render, kunciSimpan, namaTabel, opsi) {
 const KUNCI_MENU = AWALAN_LOKAL + 'menu';
 function bolehAksesMenu(id) {
   if (!pengguna) return false;
-  const b = document.querySelector('.nav-sidebar [data-menu="' + id + '"]');
+  const b = document.querySelector('[data-menu="' + id + '"]');
   if (!b) return false;
   const roles = (b.dataset.roles || '').split(',').map(s => s.trim()).filter(Boolean);
   return !roles.length || roles.includes(pengguna.role);
@@ -1970,6 +1971,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
     bukaMenu(b.dataset.menu);
     if (sb && sb.contains(b)) tutupSidebarSementara();
+    if (menuProfil && menuProfil.contains(b)) tutupMenuProfil();
   }));
   $('btn-ganti-pw').addEventListener('click', () => { tutupSidebarSementara(); bukaGantiPassword(); });
   $('btn-ganti-pw-hp').addEventListener('click', () => { tutupMenuProfil(); bukaGantiPassword(); });

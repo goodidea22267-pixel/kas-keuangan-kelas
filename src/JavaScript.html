@@ -574,10 +574,20 @@ document.addEventListener('DOMContentLoaded', () => {
       await masukAplikasi();
     });
   });
-  document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => bukaMenu(b.dataset.menu)));
-  $('btn-ganti-pw').addEventListener('click', bukaGantiPassword);
+  const sb = document.querySelector('.sidebar');
+  const tutupSidebarSementara = () => {
+    if (!sb) return;
+    sb.classList.add('tutup-sementara');
+    if (document.activeElement && sb.contains(document.activeElement)) document.activeElement.blur();
+  };
+  if (sb) sb.addEventListener('mouseleave', () => sb.classList.remove('tutup-sementara'));
+  document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
+    bukaMenu(b.dataset.menu);
+    if (sb && sb.contains(b)) tutupSidebarSementara();
+  }));
+  $('btn-ganti-pw').addEventListener('click', () => { tutupSidebarSementara(); bukaGantiPassword(); });
   $('btn-ganti-pw-hp').addEventListener('click', bukaGantiPassword);
-  $('btn-keluar').addEventListener('click', () => keluarKeLogin());
+  $('btn-keluar').addEventListener('click', () => { tutupSidebarSementara(); keluarKeLogin(); });
   $('btn-keluar-hp').addEventListener('click', () => keluarKeLogin());
   $('btn-lainnya-hp').addEventListener('click', bukaSheetLainnya);
   inisialisasiKeuangan();

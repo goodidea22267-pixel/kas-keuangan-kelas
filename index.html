@@ -283,10 +283,97 @@ textarea.input { min-height: 76px; resize: vertical; }
 
 .bilah-atas-hp, .tab-bar-hp { display: none; }
 
-.modal { position: fixed; inset: 0; background: rgba(14, 52, 58, 0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+.modal { position: fixed; inset: 0; background: rgba(14, 52, 58, 0.48); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
 .kotak-modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-kartu); width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16); }
 .kotak-modal h2 { font-size: 18px; margin-bottom: 14px; }
 .aksi-modal { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+/* Kartu Data Siswa (M2) + Chip Filter */
+.chip-filter-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip-filter {
+  border: 0; border-radius: 999px; padding: 7px 16px; background: #ECF3F5; color: #364B52;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s;
+}
+.chip-filter:hover { background: var(--primary-soft); color: var(--primary); }
+.chip-filter.aktif { background: var(--primary); color: #FFFFFF; box-shadow: 0 3px 10px rgba(11, 110, 117, 0.22); }
+
+.grid-kartu-siswa { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.kartu-siswa-m2 {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+  overflow: hidden; box-shadow: 0 3px 12px rgba(11, 110, 117, 0.04); display: flex; flex-direction: column;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.kartu-siswa-m2:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(11, 110, 117, 0.09); }
+.ks-pita { padding: 8px 14px; font-size: 12px; font-weight: 700; color: #18181B; background: #FEF3C7; }
+.ks-pita-lunas { background: #CCF4F8; color: #0E343A; }
+.ks-pita-nonaktif { background: #EDF2F4; color: #4A6068; }
+.ks-isi { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+.ks-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ks-profil { display: flex; align-items: center; gap: 12px; }
+.ks-avatar {
+  width: 44px; height: 44px; border-radius: 999px; background: #CCF4F8; color: #0E343A;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.ks-avatar-abu { background: #E6EEF0; color: #4A6068; }
+.ks-info { min-width: 0; }
+.ks-nama { font-size: 15.5px; font-weight: 700; color: #18181B; line-height: 1.25; }
+.ks-meta { font-size: 12.5px; color: var(--teks-redup); margin-top: 2px; }
+.ks-tombol-detail {
+  width: 100%; min-height: 36px; border-radius: 999px; border: 1px solid var(--border-kuat);
+  background: var(--surface); color: #18181B; font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; margin-top: auto; transition: background-color .15s, border-color .15s, color .15s;
+}
+.ks-tombol-detail:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+/* Modal Detail Gaya Hero Oranye (M2, M3, M4, M5) */
+.kotak-modal-detail { padding: 0; max-width: 460px; border-radius: 22px; overflow-y: auto; overflow-x: hidden; border: 0; }
+.detail-hero {
+  background: linear-gradient(155deg, #FF7F34 0%, #F9671E 100%);
+  padding: 16px 18px 28px; color: #18181B; display: flex; flex-direction: column; gap: 12px;
+}
+.detail-bar-atas { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.detail-bar-kiri { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.detail-btn-bulat {
+  width: 34px; height: 34px; border-radius: 999px; border: 0; background: #FFFFFF; color: #18181B;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1); flex-shrink: 0;
+}
+.detail-btn-bulat:hover { background: #F4FAFB; }
+.detail-pill-putih { background: #FFFFFF; color: #18181B; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.detail-sub-label { font-size: 12px; font-weight: 600; color: rgba(24, 24, 27, 0.78); margin-bottom: 2px; }
+.detail-judul { font-size: 21px; font-weight: 800; line-height: 1.2; color: #18181B; margin: 0; }
+.detail-tgl { font-size: 12.5px; color: rgba(24, 24, 27, 0.8); }
+.detail-banner-kuning {
+  background: #FFF3C4; color: #18181B; border-radius: 999px; padding: 8px 14px;
+  font-size: 12.5px; font-weight: 700; text-align: center;
+}
+.detail-kartu-putih {
+  background: #FFFFFF; border-radius: 16px; padding: 14px; color: var(--teks);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+.detail-kartu-putih h4 { margin: 0 0 8px; font-size: 13.5px; color: var(--hijau-gelap); }
+.detail-entitas { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.detail-entitas-kiri { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.detail-list-baris { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.detail-baris-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.detail-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-tile-hijau { background: #DCFCE7; border-radius: 12px; padding: 10px 12px; }
+.detail-tile-hijau strong { display: block; font-size: 15px; color: #15803D; margin-top: 2px; }
+.detail-tile-merah { background: #FEE2E2; border-radius: 12px; padding: 10px 12px; }
+.detail-tile-merah strong { display: block; font-size: 15px; color: #C81E1E; margin-top: 2px; }
+.detail-bawah {
+  background: #FFFFFF; border-radius: 22px 22px 0 0; margin-top: -16px; padding: 18px;
+  display: flex; flex-direction: column; gap: 14px; position: relative;
+}
+.detail-prog-track { width: 100%; height: 8px; background: #E6EFF2; border-radius: 999px; overflow: hidden; margin: 8px 0 4px; }
+.detail-prog-isi { height: 100%; background: var(--primary); border-radius: 999px; transition: width .3s ease; }
+.detail-aksi-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.detail-row-pill {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  background: #EEF3F5; border-radius: 14px; padding: 10px 14px; font-size: 13px;
+}
+.detail-tautan { color: var(--primary); font-weight: 700; font-size: 12.5px; cursor: pointer; background: none; border: 0; padding: 0; }
+.detail-tautan:hover { text-decoration: underline; }
 
 .toast { position: fixed; top: 72px; right: 16px; max-width: 360px; padding: 12px 14px; border-radius: 12px; background: var(--hijau-gelap); color: #FFFFFF; font-size: 13.5px; z-index: 70; opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity .18s, transform .18s; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
 .toast.tampil { opacity: 1; transform: translateY(0); }
@@ -803,6 +890,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <p class="redup kecil">Laporan harian, bulanan, dan tahunan siap cetak PDF</p>
           </div>
           <div class="baris-aksi">
+            <button type="button" id="btn-detail-laporan" class="tombol">Lihat Ringkasan Detail</button>
             <button type="button" id="btn-cetak-laporan" class="tombol tombol-utama">Cetak / Simpan PDF</button>
             <button type="button" id="btn-csv-laporan" class="tombol">Ekspor CSV</button>
           </div>
@@ -863,23 +951,29 @@ textarea.input { min-height: 76px; resize: vertical; }
             <p class="redup kecil">Daftar siswa kelas dan penautan akun login siswa</p>
           </div>
           <div class="baris-aksi">
-            <button type="button" id="btn-tambah-siswa" class="tombol tombol-utama" data-roles="Admin">Tambah Siswa</button>
+            <button type="button" id="btn-tambah-siswa" class="tombol tombol-utama" data-roles="Admin">+ Tambah Siswa</button>
           </div>
         </div>
         <div class="kartu">
           <div class="bilah-filter">
-            <input id="cari-siswa" class="input" type="search" placeholder="Cari NIS, nama siswa, kelas…">
-            <select id="filter-siswa-status" class="input" aria-label="Filter status siswa">
+            <input id="cari-siswa" class="input" type="search" placeholder="Cari NIS atau nama siswa…">
+            <select id="filter-siswa-status" class="input disembunyikan" aria-label="Filter status siswa">
               <option value="">Semua Status</option>
               <option value="Aktif">Aktif</option>
               <option value="Nonaktif">Nonaktif</option>
             </select>
           </div>
+          <div id="chip-siswa-status" class="chip-filter-bar" role="group" aria-label="Filter status siswa">
+            <button type="button" class="chip-filter aktif" data-status-siswa="">Semua</button>
+            <button type="button" class="chip-filter" data-status-siswa="Aktif">Aktif</button>
+            <button type="button" class="chip-filter" data-status-siswa="Nonaktif">Nonaktif</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-siswa"></p>
             <div id="pager-siswa-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-siswa" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>No HP</th><th>Akun Login</th><th>Status</th><th>Aksi</th></tr>
@@ -1185,7 +1279,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -1446,6 +1540,21 @@ const esc = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']
 function bukaModal(judul, isi) {
   const m = $('modal');
   m.replaceChildren(el('div', { class: 'kotak-modal' }, el('h2', {}, judul), isi));
+  m.classList.remove('disembunyikan');
+}
+function kepalaDetailHero(pillUtama, badgeKanan) {
+  const kiri = [el('button', { type: 'button', class: 'detail-btn-bulat', 'aria-label': 'Kembali', onclick: tutupModal }, '←')];
+  if (pillUtama) kiri.push(el('span', { class: 'detail-pill-putih' }, pillUtama));
+  if (badgeKanan) kiri.push(badgeKanan);
+  return el('div', { class: 'detail-bar-atas' },
+    el('div', { class: 'detail-bar-kiri' }, kiri),
+    el('button', { type: 'button', class: 'detail-btn-bulat', 'aria-label': 'Tutup', onclick: tutupModal }, '×'));
+}
+function bukaModalDetail(isiHero, isiBawah) {
+  const m = $('modal');
+  m.replaceChildren(el('div', { class: 'kotak-modal kotak-modal-detail' },
+    el('div', { class: 'detail-hero' }, isiHero),
+    el('div', { class: 'detail-bawah' }, isiBawah)));
   m.classList.remove('disembunyikan');
 }
 function tutupModal() { const m = $('modal'); m.classList.add('disembunyikan'); m.replaceChildren(); }
@@ -1829,6 +1938,7 @@ let dataLaporanTerakhir = null;
 
 function renderDashboard(r, dariLokal) {
   if (!r) return;
+  ringkasanDashboardTerakhir = r;
   const mingguLbl = labelPeriode(r.mingguIni || r.bulanIni);
   $('dash-periode').textContent = 'Periode aktif: ' + mingguLbl + ' · Kas mingguan: ' + rupiah(r.kewajibanIuran) + '/minggu · Batas min: ' + rupiah(r.batasSaldoMin);
   $('dash-tanda-segar').textContent = dariLokal ? 'Memperbarui…' : '';
@@ -1999,7 +2109,10 @@ function renderIuran(st, dariLokal) {
   }
   const bolehHapus = pengguna && pengguna.role === 'Admin';
   tb.replaceChildren(...st.data.map(o => {
-    const aksi = [el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaKuitansi(o.ID) }, 'Kuitansi')];
+    const aksi = [
+      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailIuran(o) }, 'Detail'),
+      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaKuitansi(o.ID) }, 'Kuitansi')
+    ];
     if (bolehHapus) aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusIuran(o) }, 'Hapus'));
     return el('tr', { class: o._baru ? 'baris-baru' : '' },
       el('td', { 'data-label': 'No Kuitansi' }, o.NoKuitansi || '…'),
@@ -2011,6 +2124,68 @@ function renderIuran(st, dariLokal) {
       el('td', { 'data-label': 'Pencatat' }, o.NamaPencatat || '-'),
       el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
   }));
+}
+
+function bukaDetailIuran(o) {
+  const isTambahan = /-TAMBAHAN$/i.test(String(o.Periode || ''));
+  const target = isTambahan ? Number(pengaturanApp.nominalIuranTambahan || 10000) : Number(pengaturanApp.kewajibanIuran || 5000);
+  const riwLain = (dIuran && dIuran.st && dIuran.st.data ? dIuran.st.data : [])
+    .filter(x => String(x.ID_Siswa || '') === String(o.ID_Siswa || '') && String(x.ID) !== String(o.ID)).slice(0, 4);
+  const totalTampil = Number(o.Nominal || 0) + riwLain.reduce((s, x) => s + Number(x.Nominal || 0), 0);
+  const persen = Math.min(100, Math.round((Number(o.Nominal || 0) / Math.max(1, target)) * 100));
+  const bolehHapus = pengguna && pengguna.role === 'Admin';
+
+  const hero = [
+    kepalaDetailHero(isTambahan ? 'Iuran Tambahan' : 'Iuran Mingguan', badgeStatus(o.StatusBayar)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Pemasukan Kas'),
+      el('h3', { class: 'detail-judul' }, labelPeriode(o.Periode)),
+      el('div', { class: 'detail-tgl' }, (o.Tanggal || '-') + ' · No. ' + (o.NoKuitansi || '-'))),
+    el('div', { class: 'detail-banner-kuning' }, 'Total terbayar ' + rupiah(o.Nominal) + ' dari target ' + rupiah(target)),
+    el('div', { class: 'detail-kartu-putih' },
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', {},
+            el('div', { class: 'redup kecil' }, 'Siswa'),
+            el('strong', {}, o.NamaSiswa || '-'),
+            el('div', { class: 'redup kecil' }, 'Kelas ' + (o.Kelas || '-')))))),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Rincian & Keterangan'),
+      el('div', { class: 'detail-list-baris' },
+        el('div', {}, '1. Periode Iuran: ' + labelPeriode(o.Periode)),
+        el('div', {}, '2. Keterangan: ' + (o.Keterangan || '-')),
+        el('div', {}, '3. Dicatat oleh: ' + (o.NamaPencatat || '-'))),
+      el('div', { style: 'margin-top:10px' },
+        el('button', { type: 'button', class: 'detail-tautan', onclick: () => { tutupModal(); bukaKuitansi(o.ID); } }, 'Lihat & Cetak Kuitansi →')))
+  ];
+
+  const bawah = [
+    el('div', {},
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', {}, el('strong', {}, o.NamaSiswa || '-'), el('div', { class: 'redup kecil' }, 'Total tercatat: ' + rupiah(totalTampil)))),
+        el('button', { type: 'button', class: 'detail-tautan', onclick: () => { tutupModal(); bukaKuitansi(o.ID); } }, 'Kuitansi >')),
+      el('div', { class: 'detail-prog-track' }, el('div', { class: 'detail-prog-isi', style: 'width:' + persen + '%' })),
+      el('div', { class: 'detail-baris-item kecil redup' }, el('span', {}, 'Capaian transaksi ini'), el('strong', {}, persen + '%')))
+  ];
+
+  if (riwLain.length) {
+    bawah.push(el('div', { class: 'detail-list-baris' },
+      el('strong', { class: 'kecil' }, 'Riwayat Pembayaran Lainnya'),
+      ...riwLain.map(x => el('div', { class: 'detail-row-pill' },
+        el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('span', {}, labelPeriode(x.Periode)), badgeStatus(x.StatusBayar)),
+        el('strong', {}, rupiah(x.Nominal))))));
+  }
+
+  bawah.push(bolehHapus
+    ? el('div', { class: 'detail-aksi-2' },
+        el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => { tutupModal(); bukaKuitansi(o.ID); } }, 'Cetak Kuitansi'),
+        el('button', { type: 'button', class: 'tombol tombol-bahaya', onclick: () => { tutupModal(); konfirmasiHapusIuran(o); } }, 'Hapus'))
+    : el('button', { type: 'button', class: 'tombol tombol-utama lebar-penuh', onclick: () => { tutupModal(); bukaKuitansi(o.ID); } }, 'Lihat & Cetak Kuitansi'));
+
+  bukaModalDetail(hero, bawah);
 }
 
 function bukaFormIuran(isian, galat, modeAwal) {
@@ -2215,13 +2390,11 @@ function renderTransaksi(st, dariLokal) {
   }
   const bolehHapus = pengguna && pengguna.role === 'Admin';
   tb.replaceChildren(...st.data.map(o => {
-    const aksi = [];
+    const aksi = [el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailTransaksi(o) }, 'Detail')];
     if (o.ReferensiID) {
       aksi.push(el('span', { class: 'redup kecil' }, 'Dari Iuran'));
     } else if (bolehHapus) {
       aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusTransaksi(o) }, 'Hapus'));
-    } else {
-      aksi.push(el('span', { class: 'redup kecil' }, '-'));
     }
     return el('tr', { class: o._baru ? 'baris-baru' : '' },
       el('td', { 'data-label': 'Kode' }, o.KodeTransaksi || '…'),
@@ -2234,6 +2407,64 @@ function renderTransaksi(st, dariLokal) {
       el('td', { 'data-label': 'Nota' }, elGambar(o.BuktiNota, 200, o._pratinjau)),
       el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
   }));
+}
+
+function bukaDetailTransaksi(o) {
+  const bolehHapus = pengguna && pengguna.role === 'Admin' && !o.ReferensiID;
+  const lain = (dTransaksi && dTransaksi.st && dTransaksi.st.data ? dTransaksi.st.data : [])
+    .filter(x => String(x.ID) !== String(o.ID) && x.Jenis === o.Jenis).slice(0, 3);
+  const srcBukti = o._pratinjau || urlGambar(o.BuktiNota, 1200);
+
+  const kartuCatatan = el('div', { class: 'detail-kartu-putih' },
+    el('h4', {}, 'Catatan & Kode Transaksi'),
+    el('div', { class: 'detail-list-baris' },
+      el('div', {}, '1. Kode Transaksi: ' + (o.KodeTransaksi || '-')),
+      el('div', {}, '2. Keterangan: ' + (o.Keterangan || '-'))));
+  if (srcBukti) {
+    kartuCatatan.append(el('div', { style: 'margin-top:10px' },
+      el('button', { type: 'button', class: 'detail-tautan', onclick: () => bukaModal('Bukti Nota', el('div', {},
+        el('img', { class: 'gambar-besar', src: srcBukti, alt: 'Bukti nota', referrerpolicy: 'no-referrer' }),
+        el('div', { class: 'aksi-modal' }, el('button', { class: 'tombol', type: 'button', onclick: tutupModal }, 'Tutup')))) }, 'Lihat Foto Bukti Nota →')));
+  }
+
+  const hero = [
+    kepalaDetailHero(o.NamaKategori || o.Jenis, badgeStatus(o.Jenis)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, o.Jenis === 'Pemasukan' ? 'Pemasukan Kas' : 'Pengeluaran Kas'),
+      el('h3', { class: 'detail-judul' }, String(o.Keterangan || '-').slice(0, 70)),
+      el('div', { class: 'detail-tgl' }, o.Tanggal || '-')),
+    el('div', { class: 'detail-banner-kuning' }, 'Total ' + (o.Jenis || 'Transaksi') + ': ' + rupiah(o.Nominal)),
+    el('div', { class: 'detail-kartu-putih' },
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaPencatat || o.NamaKategori)),
+          el('div', {},
+            el('div', { class: 'redup kecil' }, 'Dicatat Oleh'),
+            el('strong', {}, o.NamaPencatat || '-'),
+            el('div', { class: 'redup kecil' }, 'Kategori: ' + (o.NamaKategori || '-')))))),
+    kartuCatatan
+  ];
+
+  const bawah = [
+    el('div', { class: 'detail-row-pill' },
+      el('span', {}, 'Sisa Saldo Setelah Transaksi'),
+      el('strong', {}, rupiah(o.SaldoSetelah)))
+  ];
+  if (bolehHapus) {
+    bawah.push(el('div', { class: 'detail-aksi-2' },
+      el('button', { type: 'button', class: 'tombol tombol-utama', onclick: tutupModal }, 'Tutup'),
+      el('button', { type: 'button', class: 'tombol tombol-bahaya', onclick: () => { tutupModal(); konfirmasiHapusTransaksi(o); } }, 'Hapus')));
+  } else {
+    bawah.push(el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+  }
+  if (lain.length) {
+    bawah.push(el('div', { class: 'detail-list-baris' },
+      el('strong', { class: 'kecil' }, (o.Jenis || 'Transaksi') + ' Terbaru Lainnya'),
+      ...lain.map(x => el('div', { class: 'detail-row-pill' },
+        el('span', {}, String(x.Keterangan || '-').slice(0, 42)),
+        el('strong', {}, rupiah(x.Nominal))))));
+  }
+  bukaModalDetail(hero, bawah);
 }
 
 function bukaFormTransaksi(isian, galat) {
@@ -2357,6 +2588,49 @@ async function muatLaporanKas() {
   }
 }
 
+function bukaDetailLaporan() {
+  if (!dataLaporanTerakhir) { toast('Tampilkan laporan terlebih dahulu.', 'error'); return; }
+  const r = dataLaporanTerakhir;
+  const rd = ringkasanDashboardTerakhir || {};
+  const mggLbl = rd.mingguIni ? labelPeriode(rd.mingguIni) : (r.labelPeriode || '-');
+  const daftarTrx = (r.transaksi || []).slice(0, 6);
+
+  const hero = [
+    kepalaDetailHero(r.labelPeriode || r.periode || 'Laporan', null),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Laporan Kas'),
+      el('h3', { class: 'detail-judul' }, 'Rekap Buku Kas & Iuran'),
+      el('div', { class: 'detail-tgl' }, (r.labelPeriode || '-') + ' · ' + (r.jumlahTransaksi || 0) + ' transaksi')),
+    el('div', { class: 'detail-banner-kuning' }, 'Saldo Akhir Periode: ' + rupiah(r.saldoAkhirPeriode)),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Ringkasan Pemasukan & Pengeluaran'),
+      el('div', { class: 'detail-grid-2' },
+        el('div', { class: 'detail-tile-hijau' }, el('span', { class: 'kecil' }, 'Pemasukan'), el('strong', {}, rupiah(r.totalMasuk))),
+        el('div', { class: 'detail-tile-merah' }, el('span', { class: 'kecil' }, 'Pengeluaran'), el('strong', {}, rupiah(r.totalKeluar))))),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Rekap Mingguan (' + mggLbl + ')'),
+      el('div', { class: 'detail-list-baris' },
+        el('div', { class: 'detail-baris-item' }, el('span', {}, 'Lunas'), el('span', { class: 'badge badge-sukses' }, String(rd.jmlLunas || 0) + ' siswa')),
+        el('div', { class: 'detail-baris-item' }, el('span', {}, 'Kurang / Belum Bayar'), el('span', { class: 'badge badge-peringatan' }, String(rd.jmlBelumLunas || 0) + ' siswa'))))
+  ];
+
+  const bawah = [
+    el('button', { type: 'button', class: 'tombol tombol-utama lebar-penuh', onclick: () => { tutupModal(); cetakLaporanPdf(); } }, 'Cetak Laporan / PDF')
+  ];
+
+  if (daftarTrx.length) {
+    bawah.push(el('div', { class: 'detail-list-baris' },
+      el('strong', { class: 'kecil' }, 'Rincian Transaksi Periode Ini'),
+      ...daftarTrx.map(t => el('div', { class: 'detail-row-pill' },
+        el('div', {}, el('strong', {}, String(t.Keterangan || '-').slice(0, 38)), el('div', { class: 'redup kecil' }, (t.Tanggal || '-') + ' · ' + (t.Jenis || ''))),
+        el('strong', { class: t.Jenis === 'Pemasukan' ? 'teks-sukses' : 'teks-bahaya' }, (t.Jenis === 'Pemasukan' ? '+ ' : '- ') + rupiah(t.Nominal))))));
+  } else {
+    bawah.push(el('p', { class: 'redup kecil', style: 'text-align:center' }, 'Belum ada transaksi pada periode ini.'));
+  }
+
+  bukaModalDetail(hero, bawah);
+}
+
 function cetakLaporanPdf() {
   if (!dataLaporanTerakhir) { toast('Tampilkan laporan terlebih dahulu.', 'error'); return; }
   const r = dataLaporanTerakhir;
@@ -2446,6 +2720,7 @@ function inisialisasiKeuangan() {
 
   $('lap-mode').addEventListener('change', ubahModeLaporan);
   $('btn-tampil-laporan').addEventListener('click', muatLaporanKas);
+  $('btn-detail-laporan').addEventListener('click', bukaDetailLaporan);
   $('btn-cetak-laporan').addEventListener('click', cetakLaporanPdf);
   $('btn-csv-laporan').addEventListener('click', () => {
     if (!dataLaporanTerakhir) { toast('Tampilkan laporan terlebih dahulu.', 'error'); return; }
@@ -2461,31 +2736,136 @@ function inisialisasiKeuangan() {
 // ===== BLOK: MASTER_DATA =====
 let dSiswa = null, dKategori = null, dAudit = null, dBackup = null, dPengguna = null;
 
+function statusIuranSiswaMingguIni(siswa) {
+  const aktif = String(siswa.Status || 'Aktif') === 'Aktif';
+  if (!aktif) return { aktif: false, status: 'Nonaktif', kurang: 0, labelPita: 'Status Siswa: Nonaktif' };
+  const bl = (ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.belumLunas) || [];
+  const cocok = bl.find(x => String(x.ID || '') === String(siswa.ID || '') || (siswa.NIS && String(x.NIS || '') === String(siswa.NIS)));
+  const wajib = Number((ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.kewajibanIuran) || pengaturanApp.kewajibanIuran || 5000);
+  if (cocok) {
+    const dibayar = Math.max(0, wajib - Number(cocok.Kurang || 0));
+    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: dibayar, wajib: wajib,
+      labelPita: 'Kas Minggu Ini: ' + (dibayar > 0 ? 'Dibayar ' + rupiah(dibayar) : 'Belum Bayar (' + rupiah(wajib) + ')') };
+  }
+  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib, wajib: wajib, labelPita: 'Kas Minggu Ini: Lunas (' + rupiah(wajib) + ')' };
+}
+
 function renderSiswa(st, dariLokal) {
   $('status-siswa').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' siswa';
+  const grid = $('grid-kartu-siswa');
   const tb = $('tbody-siswa');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data siswa.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa.')));
     return;
   }
-  const admin = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [];
-    if (admin) {
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormSiswa(o) }, 'Ubah'));
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusSiswa(o) }, 'Hapus'));
-    } else {
-      aksi.push(el('span', { class: 'redup kecil' }, '-'));
-    }
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'NIS' }, o.NIS),
-      el('td', { 'data-label': 'Nama Siswa' }, o.NamaSiswa),
-      el('td', { 'data-label': 'Kelas' }, o.Kelas),
-      el('td', { 'data-label': 'No HP' }, o.NoHP || '-'),
-      el('td', { 'data-label': 'Akun Login' }, o.UsernameAkun || '-'),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const infoKas = statusIuranSiswaMingguIni(o);
+    const pitaCls = !infoKas.aktif ? 'ks-pita ks-pita-nonaktif' : (infoKas.status === 'Lunas' ? 'ks-pita ks-pita-lunas' : 'ks-pita');
+    const badgeBaris = [badgeStatus(o.Status)];
+    if (infoKas.aktif) badgeBaris.push(badgeStatus(infoKas.status));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, infoKas.labelPita),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badgeBaris),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (!infoKas.aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaSiswa)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaSiswa),
+            el('div', { class: 'ks-meta' }, 'NIS: ' + (o.NIS || '-') + ' · ' + (o.Kelas || '-')),
+            el('div', { class: 'ks-meta' }, (o.NoHP || 'No HP belum diisi') + (o.UsernameAkun ? ' · @' + o.UsernameAkun : '')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailSiswa(o) }, 'Lihat Detail')));
   }));
+}
+
+function bukaDetailSiswa(o) {
+  const admin = pengguna && pengguna.role === 'Admin';
+  const bisaCatat = pengguna && (pengguna.role === 'Admin' || pengguna.role === 'Bendahara');
+  const infoKas = statusIuranSiswaMingguIni(o);
+  const blnAktif = (ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.bulanIni) || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
+  const wadahRincian = el('div', { class: 'detail-list-baris' }, el('span', { class: 'redup kecil' }, 'Memuat rincian iuran…'));
+  const wadahProgTeks = el('div', { class: 'detail-baris-item kecil redup' }, el('span', {}, 'Menghitung progres bulan ini…'), el('strong', {}, '-'));
+  const barProg = el('div', { class: 'detail-prog-isi', style: 'width:0%' });
+  const totalSetorLbl = el('div', { class: 'redup kecil' }, 'Total setoran ' + blnAktif + ': …');
+
+  const telBersih = String(o.NoHP || '').replace(/[^0-9+]/g, '');
+  const kartuKontak = el('div', { class: 'detail-kartu-putih' },
+    el('div', { class: 'detail-entitas' },
+      el('div', { class: 'detail-entitas-kiri' },
+        el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+        el('div', {},
+          el('div', { class: 'redup kecil' }, 'Kontak Siswa / Wali'),
+          el('strong', {}, o.NoHP || 'Belum diisi'),
+          o.UsernameAkun ? el('div', { class: 'redup kecil' }, 'Akun login: ' + o.UsernameAkun) : '')),
+      telBersih ? el('a', { class: 'detail-tautan', href: 'tel:' + telBersih }, 'Hubungi >') : ''));
+
+  const hero = [
+    kepalaDetailHero('', badgeStatus(o.Status)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Data Siswa'),
+      el('h3', { class: 'detail-judul' }, o.NamaSiswa),
+      el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-'))),
+    el('div', { class: 'detail-banner-kuning' },
+      !infoKas.aktif ? 'Status Siswa: Nonaktif'
+        : (infoKas.kurang > 0 ? 'Status Minggu Ini: Kurang ' + rupiah(infoKas.kurang) : 'Status Minggu Ini: Lunas')),
+    kartuKontak,
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Rincian Iuran Bulan ' + blnAktif),
+      wadahRincian)
+  ];
+
+  const bawah = [
+    el('div', {},
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', {}, el('strong', {}, o.NamaSiswa), totalSetorLbl)),
+        bisaCatat && infoKas.aktif ? el('button', { type: 'button', class: 'detail-tautan',
+          onclick: () => { tutupModal(); bukaMenu('iuran'); bukaFormIuran({ ID_Siswa: o.ID }, null, 'mingguan'); } }, 'Catat Iuran >') : ''),
+      el('div', { class: 'detail-prog-track' }, barProg),
+      wadahProgTeks)
+  ];
+
+  if (admin) {
+    bawah.push(el('div', { class: 'detail-aksi-2' },
+      el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => { tutupModal(); bukaFormSiswa(o); } }, 'Ubah Data'),
+      el('button', { type: 'button', class: 'tombol tombol-bahaya', onclick: () => { tutupModal(); konfirmasiHapusSiswa(o); } }, 'Hapus')));
+  } else {
+    bawah.push(el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+  }
+
+  bukaModalDetail(hero, bawah);
+
+  panggilDiam('daftarIuran', token, { q: o.NIS || o.NamaSiswa, periode: blnAktif, mulai: 0, jumlah: 25 }).then(pk => {
+    if (!pk || !Array.isArray(pk.baris)) {
+      wadahRincian.replaceChildren(el('span', { class: 'redup kecil' }, 'Riwayat iuran belum tersedia.'));
+      return;
+    }
+    const objek = pk.baris.map(b => { const r = {}; pk.kolom.forEach((k, i) => { r[k] = b[i]; }); return r; })
+      .filter(r => String(r.ID_Siswa || '') === String(o.ID || '') || (o.NIS && String(r.NamaSiswa || '').toLowerCase() === String(o.NamaSiswa || '').toLowerCase()));
+    const wajib = Number(pengaturanApp.kewajibanIuran || 5000);
+    const perMinggu = { M1: 0, M2: 0, M3: 0, M4: 0 };
+    let totalBulan = 0;
+    objek.forEach(r => {
+      totalBulan += Number(r.Nominal || 0);
+      const m = String(r.Periode || '').match(/-M([1-4])$/i);
+      if (m) perMinggu['M' + m[1]] += Number(r.Nominal || 0);
+    });
+    let lunasMgg = 0;
+    const barisMgg = ['M1', 'M2', 'M3', 'M4'].map((k, idx) => {
+      const bayar = perMinggu[k];
+      const st = bayar >= wajib ? 'Lunas' : (bayar > 0 ? 'Cicil' : 'Belum Bayar');
+      if (st === 'Lunas') lunasMgg++;
+      return el('div', { class: 'detail-baris-item' },
+        el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('span', {}, 'Minggu ' + (idx + 1)), badgeStatus(st)),
+        el('strong', { class: 'rata-kanan' }, rupiah(bayar)));
+    });
+    wadahRincian.replaceChildren(...barisMgg);
+    const persen = Math.round((lunasMgg / 4) * 100);
+    totalSetorLbl.textContent = 'Total setoran ' + blnAktif + ': ' + rupiah(totalBulan);
+    barProg.style.width = persen + '%';
+    wadahProgTeks.replaceChildren(el('span', {}, lunasMgg + ' dari 4 minggu lunas'), el('strong', {}, persen + '%'));
+  });
 }
 
 function bukaFormSiswa(o, isian, galat) {
@@ -2830,6 +3210,13 @@ function inisialisasiMaster() {
   const cariSiswa = jedaKetik(q => dSiswa.cari(q));
   $('cari-siswa').addEventListener('input', e => cariSiswa(e.target.value.trim()));
   $('filter-siswa-status').addEventListener('change', () => dSiswa.cari(dSiswa.st.q));
+  document.querySelectorAll('#chip-siswa-status [data-status-siswa]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-siswa-status .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-siswa-status').value = btn.dataset.statusSiswa || '';
+      dSiswa.cari(dSiswa.st.q);
+    });
+  });
   $('btn-tambah-siswa').addEventListener('click', () => bukaFormSiswa());
 
   const cariKat = jedaKetik(q => dKategori.cari(q));

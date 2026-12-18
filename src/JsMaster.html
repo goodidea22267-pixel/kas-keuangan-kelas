@@ -2,31 +2,136 @@
 // ===== BLOK: MASTER_DATA =====
 let dSiswa = null, dKategori = null, dAudit = null, dBackup = null, dPengguna = null;
 
+function statusIuranSiswaMingguIni(siswa) {
+  const aktif = String(siswa.Status || 'Aktif') === 'Aktif';
+  if (!aktif) return { aktif: false, status: 'Nonaktif', kurang: 0, labelPita: 'Status Siswa: Nonaktif' };
+  const bl = (ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.belumLunas) || [];
+  const cocok = bl.find(x => String(x.ID || '') === String(siswa.ID || '') || (siswa.NIS && String(x.NIS || '') === String(siswa.NIS)));
+  const wajib = Number((ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.kewajibanIuran) || pengaturanApp.kewajibanIuran || 5000);
+  if (cocok) {
+    const dibayar = Math.max(0, wajib - Number(cocok.Kurang || 0));
+    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: dibayar, wajib: wajib,
+      labelPita: 'Kas Minggu Ini: ' + (dibayar > 0 ? 'Dibayar ' + rupiah(dibayar) : 'Belum Bayar (' + rupiah(wajib) + ')') };
+  }
+  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib, wajib: wajib, labelPita: 'Kas Minggu Ini: Lunas (' + rupiah(wajib) + ')' };
+}
+
 function renderSiswa(st, dariLokal) {
   $('status-siswa').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' siswa';
+  const grid = $('grid-kartu-siswa');
   const tb = $('tbody-siswa');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data siswa.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa.')));
     return;
   }
-  const admin = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [];
-    if (admin) {
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormSiswa(o) }, 'Ubah'));
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusSiswa(o) }, 'Hapus'));
-    } else {
-      aksi.push(el('span', { class: 'redup kecil' }, '-'));
-    }
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'NIS' }, o.NIS),
-      el('td', { 'data-label': 'Nama Siswa' }, o.NamaSiswa),
-      el('td', { 'data-label': 'Kelas' }, o.Kelas),
-      el('td', { 'data-label': 'No HP' }, o.NoHP || '-'),
-      el('td', { 'data-label': 'Akun Login' }, o.UsernameAkun || '-'),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const infoKas = statusIuranSiswaMingguIni(o);
+    const pitaCls = !infoKas.aktif ? 'ks-pita ks-pita-nonaktif' : (infoKas.status === 'Lunas' ? 'ks-pita ks-pita-lunas' : 'ks-pita');
+    const badgeBaris = [badgeStatus(o.Status)];
+    if (infoKas.aktif) badgeBaris.push(badgeStatus(infoKas.status));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, infoKas.labelPita),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badgeBaris),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (!infoKas.aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaSiswa)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaSiswa),
+            el('div', { class: 'ks-meta' }, 'NIS: ' + (o.NIS || '-') + ' · ' + (o.Kelas || '-')),
+            el('div', { class: 'ks-meta' }, (o.NoHP || 'No HP belum diisi') + (o.UsernameAkun ? ' · @' + o.UsernameAkun : '')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailSiswa(o) }, 'Lihat Detail')));
   }));
+}
+
+function bukaDetailSiswa(o) {
+  const admin = pengguna && pengguna.role === 'Admin';
+  const bisaCatat = pengguna && (pengguna.role === 'Admin' || pengguna.role === 'Bendahara');
+  const infoKas = statusIuranSiswaMingguIni(o);
+  const blnAktif = (ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.bulanIni) || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
+  const wadahRincian = el('div', { class: 'detail-list-baris' }, el('span', { class: 'redup kecil' }, 'Memuat rincian iuran…'));
+  const wadahProgTeks = el('div', { class: 'detail-baris-item kecil redup' }, el('span', {}, 'Menghitung progres bulan ini…'), el('strong', {}, '-'));
+  const barProg = el('div', { class: 'detail-prog-isi', style: 'width:0%' });
+  const totalSetorLbl = el('div', { class: 'redup kecil' }, 'Total setoran ' + blnAktif + ': …');
+
+  const telBersih = String(o.NoHP || '').replace(/[^0-9+]/g, '');
+  const kartuKontak = el('div', { class: 'detail-kartu-putih' },
+    el('div', { class: 'detail-entitas' },
+      el('div', { class: 'detail-entitas-kiri' },
+        el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+        el('div', {},
+          el('div', { class: 'redup kecil' }, 'Kontak Siswa / Wali'),
+          el('strong', {}, o.NoHP || 'Belum diisi'),
+          o.UsernameAkun ? el('div', { class: 'redup kecil' }, 'Akun login: ' + o.UsernameAkun) : '')),
+      telBersih ? el('a', { class: 'detail-tautan', href: 'tel:' + telBersih }, 'Hubungi >') : ''));
+
+  const hero = [
+    kepalaDetailHero('', badgeStatus(o.Status)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Data Siswa'),
+      el('h3', { class: 'detail-judul' }, o.NamaSiswa),
+      el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-'))),
+    el('div', { class: 'detail-banner-kuning' },
+      !infoKas.aktif ? 'Status Siswa: Nonaktif'
+        : (infoKas.kurang > 0 ? 'Status Minggu Ini: Kurang ' + rupiah(infoKas.kurang) : 'Status Minggu Ini: Lunas')),
+    kartuKontak,
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Rincian Iuran Bulan ' + blnAktif),
+      wadahRincian)
+  ];
+
+  const bawah = [
+    el('div', {},
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', {}, el('strong', {}, o.NamaSiswa), totalSetorLbl)),
+        bisaCatat && infoKas.aktif ? el('button', { type: 'button', class: 'detail-tautan',
+          onclick: () => { tutupModal(); bukaMenu('iuran'); bukaFormIuran({ ID_Siswa: o.ID }, null, 'mingguan'); } }, 'Catat Iuran >') : ''),
+      el('div', { class: 'detail-prog-track' }, barProg),
+      wadahProgTeks)
+  ];
+
+  if (admin) {
+    bawah.push(el('div', { class: 'detail-aksi-2' },
+      el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => { tutupModal(); bukaFormSiswa(o); } }, 'Ubah Data'),
+      el('button', { type: 'button', class: 'tombol tombol-bahaya', onclick: () => { tutupModal(); konfirmasiHapusSiswa(o); } }, 'Hapus')));
+  } else {
+    bawah.push(el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+  }
+
+  bukaModalDetail(hero, bawah);
+
+  panggilDiam('daftarIuran', token, { q: o.NIS || o.NamaSiswa, periode: blnAktif, mulai: 0, jumlah: 25 }).then(pk => {
+    if (!pk || !Array.isArray(pk.baris)) {
+      wadahRincian.replaceChildren(el('span', { class: 'redup kecil' }, 'Riwayat iuran belum tersedia.'));
+      return;
+    }
+    const objek = pk.baris.map(b => { const r = {}; pk.kolom.forEach((k, i) => { r[k] = b[i]; }); return r; })
+      .filter(r => String(r.ID_Siswa || '') === String(o.ID || '') || (o.NIS && String(r.NamaSiswa || '').toLowerCase() === String(o.NamaSiswa || '').toLowerCase()));
+    const wajib = Number(pengaturanApp.kewajibanIuran || 5000);
+    const perMinggu = { M1: 0, M2: 0, M3: 0, M4: 0 };
+    let totalBulan = 0;
+    objek.forEach(r => {
+      totalBulan += Number(r.Nominal || 0);
+      const m = String(r.Periode || '').match(/-M([1-4])$/i);
+      if (m) perMinggu['M' + m[1]] += Number(r.Nominal || 0);
+    });
+    let lunasMgg = 0;
+    const barisMgg = ['M1', 'M2', 'M3', 'M4'].map((k, idx) => {
+      const bayar = perMinggu[k];
+      const st = bayar >= wajib ? 'Lunas' : (bayar > 0 ? 'Cicil' : 'Belum Bayar');
+      if (st === 'Lunas') lunasMgg++;
+      return el('div', { class: 'detail-baris-item' },
+        el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('span', {}, 'Minggu ' + (idx + 1)), badgeStatus(st)),
+        el('strong', { class: 'rata-kanan' }, rupiah(bayar)));
+    });
+    wadahRincian.replaceChildren(...barisMgg);
+    const persen = Math.round((lunasMgg / 4) * 100);
+    totalSetorLbl.textContent = 'Total setoran ' + blnAktif + ': ' + rupiah(totalBulan);
+    barProg.style.width = persen + '%';
+    wadahProgTeks.replaceChildren(el('span', {}, lunasMgg + ' dari 4 minggu lunas'), el('strong', {}, persen + '%'));
+  });
 }
 
 function bukaFormSiswa(o, isian, galat) {
@@ -371,6 +476,13 @@ function inisialisasiMaster() {
   const cariSiswa = jedaKetik(q => dSiswa.cari(q));
   $('cari-siswa').addEventListener('input', e => cariSiswa(e.target.value.trim()));
   $('filter-siswa-status').addEventListener('change', () => dSiswa.cari(dSiswa.st.q));
+  document.querySelectorAll('#chip-siswa-status [data-status-siswa]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-siswa-status .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-siswa-status').value = btn.dataset.statusSiswa || '';
+      dSiswa.cari(dSiswa.st.q);
+    });
+  });
   $('btn-tambah-siswa').addEventListener('click', () => bukaFormSiswa());
 
   const cariKat = jedaKetik(q => dKategori.cari(q));

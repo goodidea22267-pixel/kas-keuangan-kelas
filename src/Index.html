@@ -403,6 +403,7 @@
             <p class="redup kecil">Laporan harian, bulanan, dan tahunan siap cetak PDF</p>
           </div>
           <div class="baris-aksi">
+            <button type="button" id="btn-detail-laporan" class="tombol">Lihat Ringkasan Detail</button>
             <button type="button" id="btn-cetak-laporan" class="tombol tombol-utama">Cetak / Simpan PDF</button>
             <button type="button" id="btn-csv-laporan" class="tombol">Ekspor CSV</button>
           </div>
@@ -463,23 +464,29 @@
             <p class="redup kecil">Daftar siswa kelas dan penautan akun login siswa</p>
           </div>
           <div class="baris-aksi">
-            <button type="button" id="btn-tambah-siswa" class="tombol tombol-utama" data-roles="Admin">Tambah Siswa</button>
+            <button type="button" id="btn-tambah-siswa" class="tombol tombol-utama" data-roles="Admin">+ Tambah Siswa</button>
           </div>
         </div>
         <div class="kartu">
           <div class="bilah-filter">
-            <input id="cari-siswa" class="input" type="search" placeholder="Cari NIS, nama siswa, kelas…">
-            <select id="filter-siswa-status" class="input" aria-label="Filter status siswa">
+            <input id="cari-siswa" class="input" type="search" placeholder="Cari NIS atau nama siswa…">
+            <select id="filter-siswa-status" class="input disembunyikan" aria-label="Filter status siswa">
               <option value="">Semua Status</option>
               <option value="Aktif">Aktif</option>
               <option value="Nonaktif">Nonaktif</option>
             </select>
           </div>
+          <div id="chip-siswa-status" class="chip-filter-bar" role="group" aria-label="Filter status siswa">
+            <button type="button" class="chip-filter aktif" data-status-siswa="">Semua</button>
+            <button type="button" class="chip-filter" data-status-siswa="Aktif">Aktif</button>
+            <button type="button" class="chip-filter" data-status-siswa="Nonaktif">Nonaktif</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-siswa"></p>
             <div id="pager-siswa-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-siswa" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>NIS</th><th>Nama Siswa</th><th>Kelas</th><th>No HP</th><th>Akun Login</th><th>Status</th><th>Aksi</th></tr>

@@ -3,7 +3,7 @@
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -264,6 +264,21 @@ const esc = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']
 function bukaModal(judul, isi) {
   const m = $('modal');
   m.replaceChildren(el('div', { class: 'kotak-modal' }, el('h2', {}, judul), isi));
+  m.classList.remove('disembunyikan');
+}
+function kepalaDetailHero(pillUtama, badgeKanan) {
+  const kiri = [el('button', { type: 'button', class: 'detail-btn-bulat', 'aria-label': 'Kembali', onclick: tutupModal }, '←')];
+  if (pillUtama) kiri.push(el('span', { class: 'detail-pill-putih' }, pillUtama));
+  if (badgeKanan) kiri.push(badgeKanan);
+  return el('div', { class: 'detail-bar-atas' },
+    el('div', { class: 'detail-bar-kiri' }, kiri),
+    el('button', { type: 'button', class: 'detail-btn-bulat', 'aria-label': 'Tutup', onclick: tutupModal }, '×'));
+}
+function bukaModalDetail(isiHero, isiBawah) {
+  const m = $('modal');
+  m.replaceChildren(el('div', { class: 'kotak-modal kotak-modal-detail' },
+    el('div', { class: 'detail-hero' }, isiHero),
+    el('div', { class: 'detail-bawah' }, isiBawah)));
   m.classList.remove('disembunyikan');
 }
 function tutupModal() { const m = $('modal'); m.classList.add('disembunyikan'); m.replaceChildren(); }

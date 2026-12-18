@@ -223,6 +223,10 @@ function isiFormTg() {
   const st = $('tg-status-token');
   st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
   st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
+  const wh = $('tg-status-webhook');
+  wh.textContent = tgApp.webhookAktif ? 'Bot Tanya: Aktif' : 'Bot Tanya: Nonaktif';
+  wh.className = 'badge ' + (tgApp.webhookAktif ? 'badge-sukses' : '');
+  $('btn-webhook-tg').textContent = tgApp.webhookAktif ? 'Matikan Bot Tanya Kas' : 'Aktifkan Bot Tanya Kas';
 }
 
 function renderPengguna(st, dariLokal) {
@@ -410,6 +414,17 @@ function inisialisasiMaster() {
       tgApp = res;
       isiFormTg();
       toast('Pengaturan Telegram berhasil disimpan.', 'sukses');
+    }
+  });
+
+  $('btn-webhook-tg').addEventListener('click', async () => {
+    const fn = tgApp.webhookAktif ? 'nonaktifkanWebhookTelegram' : 'aktifkanWebhookTelegram';
+    const label = tgApp.webhookAktif ? 'Mematikan…' : 'Mengaktifkan…';
+    const res = await denganLoading($('btn-webhook-tg'), label, () => panggil(fn, token));
+    if (res) {
+      tgApp = res;
+      isiFormTg();
+      toast(tgApp.webhookAktif ? 'Bot Tanya Kas aktif! Coba ketik /saldo atau /bantuan di Telegram.' : 'Bot Tanya Kas dinonaktifkan.', 'sukses');
     }
   });
 

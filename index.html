@@ -834,7 +834,10 @@ textarea.input { min-height: 76px; resize: vertical; }
               <h3>Notifikasi Telegram Otomatis (Bot Telegram)</h3>
               <p class="redup kecil">Gratis selamanya — kirim bukti bayar siswa, info pengeluaran, dan peringatan kas kurang ke Grup/Chat Telegram</p>
             </div>
-            <span id="tg-status-token" class="badge">Belum diisi</span>
+            <div class="baris-aksi">
+              <span id="tg-status-token" class="badge">Belum diisi</span>
+              <span id="tg-status-webhook" class="badge">Bot Tanya: Nonaktif</span>
+            </div>
           </div>
           <form id="form-pengaturan-tg" novalidate>
             <div class="form-pengaturan-grid">
@@ -853,7 +856,7 @@ textarea.input { min-height: 76px; resize: vertical; }
               <div class="medan">
                 <label for="tg-chat-id">Chat ID Grup / Pemantau</label>
                 <input id="tg-chat-id" name="chatId" class="input" type="text" maxlength="300" placeholder="Contoh: -1001234567890 atau 123456789">
-                <div class="petunjuk">Bisa lebih dari satu (pisahkan koma). Gunakan tombol Ambil Chat ID Otomatis di bawah agar lebih mudah.</div>
+                <div class="petunjuk">Bisa lebih dari satu (pisahkan koma). Jika Bot Tanya aktif, cukup ketik /id di grup Telegram.</div>
               </div>
               <div class="medan">
                 <label>Momen Pengiriman Otomatis</label>
@@ -866,10 +869,12 @@ textarea.input { min-height: 76px; resize: vertical; }
             </div>
             <div class="baris-aksi">
               <button type="submit" id="btn-simpan-tg" class="tombol tombol-utama">Simpan Pengaturan Telegram</button>
+              <button type="button" id="btn-webhook-tg" class="tombol">Aktifkan Bot Tanya Kas</button>
               <button type="button" id="btn-ambil-cid" class="tombol">Ambil Chat ID Otomatis</button>
             </div>
           </form>
           <div class="garis-pisah">
+            <p class="kecil redup"><strong>Perintah Bot Tanya Kas di Telegram (Grup / Chat):</strong> <code>/saldo</code> · <code>/riwayat</code> · <code>/rekap</code> · <code>/belumlunas</code> · <code>/cek NIS/Nama</code> · <code>/id</code> · <code>/bantuan</code></p>
             <label for="tg-tes-target" class="teks-tebal kecil">Uji Coba Kirim Pesan Telegram</label>
             <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
               <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = pakai Chat ID utama)">
@@ -983,7 +988,7 @@ textarea.input { min-height: 76px; resize: vertical; }
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookAktif: false, chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -2413,6 +2418,10 @@ function isiFormTg() {
   const st = $('tg-status-token');
   st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
   st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
+  const wh = $('tg-status-webhook');
+  wh.textContent = tgApp.webhookAktif ? 'Bot Tanya: Aktif' : 'Bot Tanya: Nonaktif';
+  wh.className = 'badge ' + (tgApp.webhookAktif ? 'badge-sukses' : '');
+  $('btn-webhook-tg').textContent = tgApp.webhookAktif ? 'Matikan Bot Tanya Kas' : 'Aktifkan Bot Tanya Kas';
 }
 
 function renderPengguna(st, dariLokal) {
@@ -2600,6 +2609,17 @@ function inisialisasiMaster() {
       tgApp = res;
       isiFormTg();
       toast('Pengaturan Telegram berhasil disimpan.', 'sukses');
+    }
+  });
+
+  $('btn-webhook-tg').addEventListener('click', async () => {
+    const fn = tgApp.webhookAktif ? 'nonaktifkanWebhookTelegram' : 'aktifkanWebhookTelegram';
+    const label = tgApp.webhookAktif ? 'Mematikan…' : 'Mengaktifkan…';
+    const res = await denganLoading($('btn-webhook-tg'), label, () => panggil(fn, token));
+    if (res) {
+      tgApp = res;
+      isiFormTg();
+      toast(tgApp.webhookAktif ? 'Bot Tanya Kas aktif! Coba ketik /saldo atau /bantuan di Telegram.' : 'Bot Tanya Kas dinonaktifkan.', 'sukses');
     }
   });
 

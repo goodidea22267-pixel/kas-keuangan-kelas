@@ -1,6 +1,10 @@
 // ===== BLOK: CONFIG =====
 const ID_SPREADSHEET = '1-VKBEtxOkZ0_hhEN_FtwIQ5g9MLjqnyeXL3G9CfR4U8';
-const CONFIG_APP = { judul: 'Kas keuangan kelas', roles: ['Admin', 'Guru', 'Bendahara', 'Siswa'] };
+const CONFIG_APP = {
+  judul: 'Kas keuangan kelas',
+  roles: ['Admin', 'Guru', 'Bendahara', 'Siswa'],
+  webAppUrl: 'https://script.google.com/macros/s/AKfycbzqlUWeKjZp9YF1BHKlnWtGJZIxHM6XXHUIG3EG8hvOM8swf8fif8si_B1bvX1MWGWI/exec'
+};
 const ITERASI_HASH = 2000;
 const SESSION_DURATION_SEC = 21600;
 const NAMA_KATEGORI_IURAN = 'Iuran Kas Siswa';
@@ -233,6 +237,15 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  const tgRahasia = e && e.parameter && e.parameter.tg ? String(e.parameter.tg) : '';
+  if (tgRahasia) {
+    const tersimpan = String(PropertiesService.getScriptProperties().getProperty('TG_WEBHOOK_SECRET') || '');
+    if (!tersimpan || !samaPersis_(tgRahasia, tersimpan)) {
+      return ContentService.createTextOutput('Forbidden').setMimeType(ContentService.MimeType.TEXT);
+    }
+    try { prosesWebhookTelegram_(e); } catch (err) { console.error('Webhook TG:', err); }
+    return ContentService.createTextOutput('OK').setMimeType(ContentService.MimeType.TEXT);
+  }
   const keluarJson = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   try {
     const izin = [
@@ -242,6 +255,7 @@ function doPost(e) {
       'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
       'simpanPengaturanTelegram', 'ujiNotifTelegram', 'ambilChatIdTelegram',
+      'aktifkanWebhookTelegram', 'nonaktifkanWebhookTelegram',
       'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna'
     ];
     const body = e && e.postData && e.postData.contents ? JSON.parse(e.postData.contents) : null;

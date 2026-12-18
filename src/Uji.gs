@@ -312,17 +312,29 @@ function ujiAuditDanLaporan_(t) {
 }
 
 function ujiTelegram_(t) {
-  t.bagian('Notifikasi Telegram', 'validasi Chat ID pribadi/grup, token bot tidak pernah bocor ke browser, validasi format token, hanya Admin yang bisa mengatur Telegram');
+  t.bagian('Notifikasi Telegram', 'validasi Chat ID pribadi/grup, token bot tidak pernah bocor, keamanan webhook, perintah bot tanya saldo/riwayat/cek siswa, hak akses Admin');
   t.cek('Notifikasi Telegram: validasi Chat ID pribadi & grup (-100...)', () =>
     normChatIdTg_('123456789') === '123456789' && normChatIdTg_('-1001234567890') === '-1001234567890' && normChatIdTg_('abc') === '');
   t.cek('Notifikasi Telegram: pengaturan ke browser tidak memuat token bot rahasia', () => {
     const info = bacaPengaturanTelegram_();
     return typeof info.tokenTersimpan === 'boolean' && !Object.prototype.hasOwnProperty.call(info, 'botToken');
   });
+  t.cek('Notifikasi Telegram: webhook dengan kode rahasia salah ditolak', () => {
+    const out = doPost({ parameter: { tg: 'rahasia_palsu' }, postData: { contents: '{}' } }).getContent();
+    return out === 'Forbidden';
+  });
+  t.cek('Notifikasi Telegram: perintah /saldo, /riwayat, /rekap, /bantuan menghasilkan info kas', () => {
+    const b1 = formatBalasanTelegram_('12345', '/saldo', '');
+    const b2 = formatBalasanTelegram_('12345', '/riwayat', '');
+    const b3 = formatBalasanTelegram_('12345', '/rekap', '');
+    const b4 = formatBalasanTelegram_('12345', '/bantuan', '');
+    return b1.indexOf('Saldo Kas Saat Ini') !== -1 && b2.indexOf('Riwayat') !== -1 && b3.indexOf('Rekap') !== -1 && b4.indexOf('/cek') !== -1;
+  });
   if (t.bendahara) {
     t.ditolak('Notifikasi Telegram: Bendahara ubah pengaturan Telegram → ditolak', simpanPengaturanTelegram(t.bendahara, { aktif: 'Ya' }), /akses/);
     t.ditolak('Notifikasi Telegram: Bendahara kirim tes Telegram → ditolak', ujiNotifTelegram(t.bendahara, '123456789'), /akses/);
     t.ditolak('Notifikasi Telegram: Bendahara ambil Chat ID → ditolak', ambilChatIdTelegram(t.bendahara), /akses/);
+    t.ditolak('Notifikasi Telegram: Bendahara aktifkan webhook bot → ditolak', aktifkanWebhookTelegram(t.bendahara), /akses/);
   }
   if (t.admin) {
     t.ditolak('Notifikasi Telegram: Chat ID bukan angka → ditolak', simpanPengaturanTelegram(t.admin, { aktif: 'Ya', chatId: 'bukan_angka' }), /tidak valid/);

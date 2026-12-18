@@ -241,10 +241,10 @@ function doPost(e) {
   if (tgRahasia) {
     const tersimpan = String(PropertiesService.getScriptProperties().getProperty('TG_WEBHOOK_SECRET') || '');
     if (!tersimpan || !samaPersis_(tgRahasia, tersimpan)) {
-      return ContentService.createTextOutput('Forbidden').setMimeType(ContentService.MimeType.TEXT);
+      return HtmlService.createHtmlOutput('Forbidden');
     }
     try { prosesWebhookTelegram_(e); } catch (err) { console.error('Webhook TG:', err); }
-    return ContentService.createTextOutput('OK').setMimeType(ContentService.MimeType.TEXT);
+    return HtmlService.createHtmlOutput('OK');
   }
   const keluarJson = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
   try {

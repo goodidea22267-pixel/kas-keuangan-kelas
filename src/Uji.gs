@@ -312,7 +312,7 @@ function ujiAuditDanLaporan_(t) {
 }
 
 function ujiTelegram_(t) {
-  t.bagian('Notifikasi Telegram', 'validasi Chat ID pribadi/grup, token bot tidak pernah bocor, keamanan webhook, perintah bot tanya saldo/riwayat/cek siswa, hak akses Admin');
+  t.bagian('Notifikasi Telegram', 'validasi Chat ID pribadi/grup, token bot tidak pernah bocor, keamanan trigger & webhook, perintah bot tanya saldo/riwayat/cek siswa, hak akses Admin');
   t.cek('Notifikasi Telegram: validasi Chat ID pribadi & grup (-100...)', () =>
     normChatIdTg_('123456789') === '123456789' && normChatIdTg_('-1001234567890') === '-1001234567890' && normChatIdTg_('abc') === '');
   t.cek('Notifikasi Telegram: pengaturan ke browser tidak memuat token bot rahasia', () => {

@@ -436,9 +436,8 @@ function inisialisasiMaster() {
       el('div', { class: 'kuitansi-kotak' },
         baris('Nama & Username Bot', res.botNama + ' (' + res.botUsername + ')'),
         baris('Akses Pesan Grup (Privacy Off)', res.bisaBacaGrup ? 'Ya (Aktif)' : 'Belum (jadikan Admin grup atau /setprivacy Disable)'),
-        baris('Webhook Bot Tanya Kas', res.webhookTerpasang ? 'Terpasang ke aplikasi ini' : 'Belum terpasang — klik Aktifkan Bot Tanya Kas'),
-        baris('Antrean Pesan Belum Diproses', String(res.antreanUpdate)),
-        baris('Pesan Error Telegram Terakhir', res.errorTerakhir || 'Tidak ada'),
+        baris('Mode Bot Tanya Kas (24 Jam)', res.webhookTerpasang ? 'Aktif terus (cek otomatis tiap 1 menit)' : 'Belum aktif — klik Aktifkan Bot Tanya Kas'),
+        baris('Cek Otomatis Terakhir', res.cekTerakhir || '-'),
         baris('Perintah Masuk Terakhir', res.logTerakhir)),
       el('div', { class: 'aksi-modal' },
         el('button', { type: 'button', class: 'tombol tombol-utama', onclick: tutupModal }, 'Tutup'))));

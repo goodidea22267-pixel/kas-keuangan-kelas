@@ -200,9 +200,6 @@ function ambilChatIdTelegram(token) {
     batasiLaju_('tg_cid_' + sesi.id, 10, 300);
     const botToken = String(PropertiesService.getScriptProperties().getProperty('TG_BOT_TOKEN') || '').trim();
     if (!botToken) throw new Error('Simpan Token Bot Telegram terlebih dahulu, lalu kirim pesan ke bot/grup Anda.');
-    if (PropertiesService.getScriptProperties().getProperty('TG_WEBHOOK_AKTIF') === 'Ya') {
-      throw new Error('Bot Tanya Kas sedang aktif. Kirim perintah /id di Grup atau Chat Telegram kamu, bot akan langsung membalas Chat ID-nya.');
-    }
     const url = TG_API_BASE_ + botToken + '/getUpdates?limit=20';
     const resp = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true });
     let json = null;
@@ -230,21 +227,17 @@ function aktifkanWebhookTelegram(token) {
     const props = PropertiesService.getScriptProperties();
     const botToken = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
     if (!botToken) throw new Error('Simpan Token Bot Telegram terlebih dahulu.');
-    let rahasia = String(props.getProperty('TG_WEBHOOK_SECRET') || '').trim();
-    if (!rahasia) {
-      rahasia = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').slice(0, 40);
-      props.setProperty('TG_WEBHOOK_SECRET', rahasia);
-    }
-    const webhookUrl = CONFIG_APP.webAppUrl + '?tg=' + rahasia;
-    const rSet = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/setWebhook', {
+
+    // Hapus webhook lama agar bebas dari error 302 Google Apps Script, lalu jalankan mode polling otomatis tiap 1 menit
+    const rDel = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/deleteWebhook', {
       method: 'post',
       contentType: 'application/json',
-      payload: JSON.stringify({ url: webhookUrl, allowed_updates: ['message', 'edited_message', 'channel_post'], drop_pending_updates: true }),
+      payload: JSON.stringify({ drop_pending_updates: true }),
       muteHttpExceptions: true
     });
-    let jSet = null;
-    try { jSet = JSON.parse(rSet.getContentText()); } catch (e) { /* abaikan */ }
-    if (!jSet || !jSet.ok) throw new Error('Gagal mengaktifkan Bot Tanya Kas: ' + ((jSet && jSet.description) || 'cek Token Bot Telegram.'));
+    let jDel = null;
+    try { jDel = JSON.parse(rDel.getContentText()); } catch (e) { /* abaikan */ }
+    if (!jDel || !jDel.ok) throw new Error('Gagal mengaktifkan Bot Tanya Kas: ' + ((jDel && jDel.description) || 'cek Token Bot Telegram.'));
 
     const daftarPerintah = [
       { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
@@ -266,8 +259,13 @@ function aktifkanWebhookTelegram(token) {
       } catch (e) { /* abaikan */ }
     });
 
+    const adaTrigger = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollingTelegram');
+    if (!adaTrigger) {
+      ScriptApp.newTrigger('pollingTelegram').timeBased().everyMinutes(1).create();
+    }
     props.setProperty('TG_WEBHOOK_AKTIF', 'Ya');
-    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_WEBHOOK', 'Mengaktifkan Bot Tanya Kas (Webhook & menu / grup Telegram)');
+    props.deleteProperty('TG_LAST_OFFSET');
+    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF', 'Mengaktifkan Bot Tanya Kas (aktif terus 24 jam, cek tiap 1 menit)');
     return bacaPengaturanTelegram_();
   });
 }
@@ -280,20 +278,18 @@ function cekStatusBotTelegram(token) {
     const botToken = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
     if (!botToken) throw new Error('Token Bot Telegram belum disimpan.');
     const rMe = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/getMe', { method: 'get', muteHttpExceptions: true });
-    const rWh = UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/getWebhookInfo', { method: 'get', muteHttpExceptions: true });
-    let jMe = null, jWh = null;
+    let jMe = null;
     try { jMe = JSON.parse(rMe.getContentText()); } catch (e) { /* abaikan */ }
-    try { jWh = JSON.parse(rWh.getContentText()); } catch (e) { /* abaikan */ }
     if (!jMe || !jMe.ok) throw new Error('Token Bot tidak valid: ' + ((jMe && jMe.description) || 'cek ulang token.'));
-    const wh = (jWh && jWh.ok && jWh.result) ? jWh.result : {};
-    const urlAktif = String(wh.url || '');
+    const triggerAktif = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'pollingTelegram');
+    const cekTerakhir = CacheService.getScriptCache().get('TG_LAST_POLL') || 'Menunggu siklus 1 menit berikutnya';
     return {
       botUsername: '@' + (jMe.result.username || '-'),
       botNama: jMe.result.first_name || '-',
       bisaBacaGrup: !!jMe.result.can_read_all_group_messages,
-      webhookTerpasang: urlAktif.indexOf(CONFIG_APP.webAppUrl) === 0,
-      antreanUpdate: Number(wh.pending_update_count || 0),
-      errorTerakhir: String(wh.last_error_message || ''),
+      webhookTerpasang: triggerAktif && props.getProperty('TG_WEBHOOK_AKTIF') === 'Ya',
+      cekTerakhir: cekTerakhir,
+      errorTerakhir: '',
       logTerakhir: String(props.getProperty('TG_LAST_LOG') || 'Belum ada perintah masuk ke bot.')
     };
   });
@@ -307,15 +303,59 @@ function nonaktifkanWebhookTelegram(token) {
     if (botToken) {
       try { UrlFetchApp.fetch(TG_API_BASE_ + botToken + '/deleteWebhook', { method: 'post', muteHttpExceptions: true }); } catch (e) { /* abaikan */ }
     }
+    ScriptApp.getProjectTriggers().forEach(t => {
+      if (t.getHandlerFunction() === 'pollingTelegram') ScriptApp.deleteTrigger(t);
+    });
     props.setProperty('TG_WEBHOOK_AKTIF', 'Tidak');
-    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_WEBHOOK', 'Menonaktifkan Bot Tanya Kas (Webhook Telegram)');
+    catatAudit_(sesi, 'UBAH', 'Pengaturan', 'TG_BOT_AKTIF', 'Menonaktifkan Bot Tanya Kas Telegram');
     return bacaPengaturanTelegram_();
   });
+}
+
+function pollingTelegram(e) {
+  if (!e || !e.triggerUid) return;
+  if (!ScriptApp.getProjectTriggers().some(t => t.getUniqueId() === String(e.triggerUid))) return;
+  prosesPollingTelegram_();
+}
+
+function prosesPollingTelegram_() {
+  if (SEDANG_UJI_) return;
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('TG_WEBHOOK_AKTIF') !== 'Ya') return;
+  const botToken = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
+  if (!botToken) return;
+  const kunci = LockService.getScriptLock();
+  if (!kunci.tryLock(3000)) return;
+  try {
+    const offset = Number(props.getProperty('TG_LAST_OFFSET') || 0);
+    const url = TG_API_BASE_ + botToken + '/getUpdates?limit=20&timeout=0' + (offset > 0 ? '&offset=' + offset : '');
+    const resp = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true });
+    let json = null;
+    try { json = JSON.parse(resp.getContentText()); } catch (err) { /* abaikan */ }
+    CacheService.getScriptCache().put('TG_LAST_POLL', teksTanggal_(new Date()), 600);
+    if (!json || !json.ok || !Array.isArray(json.result) || !json.result.length) return;
+    let maksId = offset;
+    json.result.forEach(upd => {
+      if (upd && Number(upd.update_id) >= maksId) maksId = Number(upd.update_id) + 1;
+    });
+    props.setProperty('TG_LAST_OFFSET', String(maksId));
+    json.result.forEach(upd => {
+      try { prosesSatuUpdateTelegram_(upd); } catch (err) { console.error('Update TG:', err); }
+    });
+  } catch (err) {
+    console.error('Polling TG:', err);
+  } finally {
+    kunci.releaseLock();
+  }
 }
 
 function prosesWebhookTelegram_(e) {
   if (!e || !e.postData || !e.postData.contents) return;
   const upd = JSON.parse(e.postData.contents);
+  prosesSatuUpdateTelegram_(upd);
+}
+
+function prosesSatuUpdateTelegram_(upd) {
   const updId = upd && upd.update_id;
   if (updId !== undefined) {
     const cache = CacheService.getScriptCache();

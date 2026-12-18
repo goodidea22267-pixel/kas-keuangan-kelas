@@ -412,8 +412,18 @@ function ujiTelegram_(t) {
     const rBot = prosesPerintahAdminTg_('/keluar', '5000 | 1 | Test', { id: 10000002, is_bot: true, username: 'GroupAnonymousBot' }, '12345', true);
     const rHapus = prosesPerintahAdminTg_('/hapus', 'terakhir', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
     const rHapusYa = prosesPerintahAdminTg_('/hapus_ya', 'TRX:TRX-001', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
+    const rWizSave = prosesPerintahAdminTg_('/w_bsave', 'Tunai', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
+    const rTrxSave = prosesPerintahAdminTg_('/w_tsave', '0', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
     return !!rUser && rUser.teks.indexOf('⛔') !== -1 && !!rBot && rBot.teks.indexOf('⛔') !== -1 &&
-      !!rHapus && rHapus.teks.indexOf('⛔') !== -1 && !!rHapusYa && rHapusYa.teks.indexOf('⛔') !== -1;
+      !!rHapus && rHapus.teks.indexOf('⛔') !== -1 && !!rHapusYa && rHapusYa.teks.indexOf('⛔') !== -1 &&
+      !!rWizSave && rWizSave.teks.indexOf('⛔') !== -1 && !!rTrxSave && rTrxSave.teks.indexOf('⛔') !== -1;
+  });
+  t.cek('Notifikasi Telegram: wizard input serba-pilih menghasilkan tombol inline kategori & siswa', () => {
+    const stepKat = buatStepPilihKategoriTrxTg_('12345', '99999', 'keluar');
+    const stepSis = buatStepPilihSiswaTg_('12345', '99999', 0);
+    hapusWizardTg_('12345', '99999');
+    return !!(stepKat && stepKat.replyMarkup && Array.isArray(stepKat.replyMarkup.inline_keyboard) && stepKat.replyMarkup.inline_keyboard.length > 0 &&
+      stepSis && (stepSis.teks.indexOf('Langkah 1/4') !== -1 || stepSis.teks.indexOf('Belum ada data siswa') !== -1));
   });
   if (t.siswa) {
     t.ditolak('Notifikasi Telegram: Siswa kirim info tunggakan → ditolak', kirimInfoTunggakanTelegram(t.siswa), /akses/);

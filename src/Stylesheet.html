@@ -153,17 +153,32 @@ textarea.input { min-height: 76px; resize: vertical; }
 .kepala-login h2 { margin-bottom: 4px; }
 .bantuan { text-align: center; color: var(--teks-redup); font-size: 12.5px; margin: 14px 0 0; }
 
-.layout { display: flex; min-height: 100vh; }
-.sidebar { width: 244px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
-.merek-sidebar { padding: 2px 4px 16px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
-.merek-baris { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.merek-baris strong { font-size: 15px; color: var(--hijau-gelap); line-height: 1.25; }
-.info-akun { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; }
-.nav-sidebar { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; }
-.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: var(--radius); background: transparent; color: var(--teks); font: inherit; font-weight: 500; text-align: left; cursor: pointer; transition: background-color .15s, color .15s; }
-.nav-item:hover { background: #EDF7F0; color: var(--primary); }
-.nav-item.aktif { background: var(--primary); color: #FFFFFF; font-weight: 600; }
+.layout { display: flex; min-height: 100vh; padding-left: 72px; }
+.sidebar {
+  width: 72px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border);
+  padding: 18px 12px; display: flex; flex-direction: column;
+  position: fixed; left: 0; top: 0; height: 100vh; z-index: 40; overflow: hidden;
+  transition: width .24s cubic-bezier(.22, 1, .36, 1), box-shadow .24s ease, border-color .24s ease;
+}
+.sidebar:hover, .sidebar:focus-within {
+  width: 248px; box-shadow: 10px 0 32px rgba(15, 81, 50, 0.12); border-right-color: var(--border-kuat);
+}
+.merek-sidebar { padding: 2px 0 14px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.merek-baris { display: flex; align-items: center; gap: 10px; padding-left: 6px; margin-bottom: 0; white-space: nowrap; }
+.merek-baris strong { font-size: 15px; color: var(--hijau-gelap); line-height: 1.25; opacity: 0; max-width: 0; overflow: hidden; white-space: nowrap; transition: opacity .18s ease, max-width .24s ease; }
+.sidebar:hover .merek-baris strong, .sidebar:focus-within .merek-baris strong { opacity: 1; max-width: 175px; }
+.info-akun { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; padding: 0 4px; max-height: 0; opacity: 0; overflow: hidden; margin-top: 0; white-space: nowrap; transition: max-height .22s ease, opacity .18s ease, margin-top .22s ease; }
+.sidebar:hover .info-akun, .sidebar:focus-within .info-akun { max-height: 36px; opacity: 1; margin-top: 10px; }
+.nav-sidebar { display: flex; flex-direction: column; gap: 4px; flex: 1; overflow-y: auto; overflow-x: hidden; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 15px; border: 0; border-radius: var(--radius); background: transparent; color: var(--teks); font: inherit; font-weight: 500; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; transition: background-color .15s, color .15s, transform .15s; }
+.nav-item span { opacity: 0; max-width: 0; overflow: hidden; white-space: nowrap; transition: opacity .18s ease, max-width .24s ease; }
+.sidebar:hover .nav-item span, .sidebar:focus-within .nav-item span { opacity: 1; max-width: 180px; }
+.nav-item:hover:not(.aktif) { background: #E6F6EC; color: var(--primary); transform: translateX(2px); }
+.nav-item.aktif { background: var(--primary); color: #FFFFFF; font-weight: 600; box-shadow: 0 4px 12px rgba(17, 122, 55, 0.2); }
 .aksi-sidebar { padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.aksi-sidebar .tombol { justify-content: flex-start; padding: 0 14px; gap: 12px; overflow: hidden; }
+.aksi-sidebar .tombol span { opacity: 0; max-width: 0; overflow: hidden; white-space: nowrap; transition: opacity .18s ease, max-width .24s ease; }
+.sidebar:hover .aksi-sidebar .tombol span, .sidebar:focus-within .aksi-sidebar .tombol span { opacity: 1; max-width: 170px; }
 
 .bilah-atas-hp, .tab-bar-hp { display: none; }
 .area-konten { flex: 1; min-width: 0; max-width: 1320px; margin: 0 auto; padding: 24px 28px; }
@@ -201,7 +216,6 @@ textarea.input { min-height: 76px; resize: vertical; }
 /* ===== AKHIR BLOK: CETAK_PDF ===== */
 
 @media (max-width: 1023px) {
-  .sidebar { width: 204px; }
   .strip-angka, .strip-dash { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-dash { grid-template-columns: 1fr; }
   .form-sebaris, .form-pengaturan-grid { grid-template-columns: 1fr; }
@@ -218,7 +232,7 @@ textarea.input { min-height: 76px; resize: vertical; }
   .login-kanan { padding: 20px 14px 32px; align-items: flex-start; }
   .kotak-login { padding: 20px; }
 
-  .layout { display: block; }
+  .layout { display: block; padding-left: 0; }
   .sidebar { display: none; }
   .bilah-atas-hp { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; height: 56px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 30; }
   .merek-hp { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -351,6 +351,72 @@ function hapusTransaksi(token, id) {
 }
 // ===== AKHIR BLOK: TRANSAKSI_KAS =====
 
+function ringkasRentangMinggu_(nums) {
+  if (!nums || !nums.length) return '-';
+  const urut = nums.slice().sort((a, b) => a - b);
+  const hasil = [];
+  let awal = urut[0], akhir = urut[0];
+  for (let i = 1; i < urut.length; i++) {
+    if (urut[i] === akhir + 1) { akhir = urut[i]; }
+    else { hasil.push(awal === akhir ? String(awal) : (awal + '–' + akhir)); awal = akhir = urut[i]; }
+  }
+  hasil.push(awal === akhir ? String(awal) : (awal + '–' + akhir));
+  return 'Minggu ' + hasil.join(', ');
+}
+
+function hitungTunggakanBulan_(bulan, pengaturan, siswaAktif, semuaIuran) {
+  const peng = pengaturan || bacaPengaturan_();
+  const bln = String(bulan || peng.bulanAktif || hariIni_().slice(0, 7)).slice(0, 7);
+  const wajib = Number(peng.kewajibanIuran) || 5000;
+  const siswa = siswaAktif || bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+  const iuran = semuaIuran || bacaTabel_(SHEETS.IURAN, true);
+  const peta = {};
+  iuran.forEach(x => {
+    const p = normPeriode_(x.Periode);
+    const m = p.match(/^(\d{4}-\d{2})-M([1-4])$/);
+    if (!m || m[1] !== bln) return;
+    const id = String(x.ID_Siswa);
+    const mg = Number(m[2]);
+    if (!peta[id]) peta[id] = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    peta[id][mg] += Number(x.Nominal) || 0;
+  });
+  const daftar = [];
+  let totalTunggakanSemua = 0;
+  siswa.forEach(s => {
+    const id = String(s.ID);
+    const bayar = peta[id] || { 1: 0, 2: 0, 3: 0, 4: 0 };
+    const perMinggu = [1, 2, 3, 4].map(mg => {
+      const b = bayar[mg] || 0;
+      const k = Math.max(0, wajib - b);
+      return { minggu: mg, dibayar: b, kurang: k, status: b >= wajib ? 'Lunas' : (b > 0 ? 'Cicil' : 'Belum Bayar') };
+    });
+    const mingguBelum = perMinggu.filter(x => x.kurang > 0).map(x => x.minggu);
+    const totalDibayar = perMinggu.reduce((a, x) => a + x.dibayar, 0);
+    const totalKurang = perMinggu.reduce((a, x) => a + x.kurang, 0);
+    if (totalKurang > 0) {
+      totalTunggakanSemua += totalKurang;
+      daftar.push({
+        ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas, NoHP: s.NoHP || '',
+        Dibayar: totalDibayar, Target: wajib * 4, Kurang: totalKurang,
+        MingguBelum: mingguBelum,
+        LabelMingguBelum: ringkasRentangMinggu_(mingguBelum),
+        Status: totalDibayar > 0 ? 'Cicil' : 'Belum Bayar',
+        PerMinggu: perMinggu
+      });
+    }
+  });
+  return {
+    bulan: bln,
+    kewajibanPerMinggu: wajib,
+    targetSebulan: wajib * 4,
+    totalSiswa: siswa.length,
+    jmlLunasPenuh: siswa.length - daftar.length,
+    jmlMenunggak: daftar.length,
+    totalTunggakanSemua: totalTunggakanSemua,
+    daftar: daftar
+  };
+}
+
 // ===== BLOK: DASHBOARD_DAN_LAPORAN =====
 function ringkasanDashboard(token) {
   return respon_(() => hitungRingkasanDashboard_(cekSesi_(token, null)));
@@ -415,22 +481,24 @@ function hitungRingkasanDashboard_(sesi) {
     if (p === periodeTambahan) bayarTambahan[k] = (bayarTambahan[k] || 0) + (Number(x.Nominal) || 0);
   });
 
+  const tunggakanBulan = hitungTunggakanBulan_(bulanIni, pengaturan, semuaSiswa, semuaIuran);
   let jmlLunas = 0, jmlBelumLunas = 0;
   const belumLunas = [];
   semuaSiswa.forEach(s => {
     const dibayar = bayarMinggu[String(s.ID)] || 0;
     if (dibayar >= pengaturan.kewajibanIuran) jmlLunas++;
-    else {
-      jmlBelumLunas++;
-      if (sesi.role !== 'Siswa' && belumLunas.length < 10) {
-        belumLunas.push({
-          ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas, NoHP: s.NoHP || '',
-          Dibayar: dibayar, Kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
-          Status: dibayar > 0 ? 'Cicil' : 'Belum Bayar'
-        });
-      }
-    }
+    else jmlBelumLunas++;
   });
+  if (sesi.role !== 'Siswa') {
+    tunggakanBulan.daftar.slice(0, 30).forEach(x => {
+      belumLunas.push({
+        ID: x.ID, NIS: x.NIS, NamaSiswa: x.NamaSiswa, Kelas: x.Kelas, NoHP: x.NoHP || '',
+        Dibayar: x.Dibayar, Target: x.Target, Kurang: x.Kurang,
+        MingguBelum: x.MingguBelum, LabelMingguBelum: x.LabelMingguBelum,
+        Status: x.Status
+      });
+    });
+  }
 
   let statusPribadi = null;
   if (sesi.role === 'Siswa') {
@@ -438,11 +506,14 @@ function hitungRingkasanDashboard_(sesi) {
     if (own) {
       const dibayar = bayarMinggu[String(own.ID)] || 0;
       const dibayarTamb = bayarTambahan[String(own.ID)] || 0;
+      const tPribadi = tunggakanBulan.daftar.find(x => String(x.ID) === String(own.ID)) || null;
       statusPribadi = {
         tertaut: true, NamaSiswa: own.NamaSiswa, NIS: own.NIS, Kelas: own.Kelas,
         periode: mingguIni, kewajiban: pengaturan.kewajibanIuran, dibayar: dibayar,
         kurang: Math.max(0, pengaturan.kewajibanIuran - dibayar),
         status: dibayar >= pengaturan.kewajibanIuran ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar'),
+        tunggakanBulanKurang: tPribadi ? tPribadi.Kurang : 0,
+        tunggakanMingguLabel: tPribadi ? tPribadi.LabelMingguBelum : 'Lunas semua (Minggu 1–4)',
         periodeTambahan: periodeTambahan,
         kewajibanTambahan: pengaturan.nominalIuranTambahan,
         dibayarTambahan: dibayarTamb,
@@ -472,6 +543,8 @@ function hitungRingkasanDashboard_(sesi) {
     totalSiswa: semuaSiswa.length,
     jmlLunas: jmlLunas,
     jmlBelumLunas: jmlBelumLunas,
+    jmlMenunggakBulan: tunggakanBulan.jmlMenunggak,
+    totalTunggakanBulan: tunggakanBulan.totalTunggakanSemua,
     belumLunas: belumLunas,
     statusPribadi: statusPribadi,
     pengeluaranPerKategori: pengeluaranPerKategori,

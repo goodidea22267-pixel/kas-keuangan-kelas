@@ -196,6 +196,45 @@ function simpanPengaturanTelegram(token, input) {
   });
 }
 
+function formatPesanTunggakanBulan_(bulanOpsional) {
+  const judul = escHtmlTg_(CONFIG_APP.judul);
+  const peng = bacaPengaturan_();
+  const bln = String(bulanOpsional || peng.bulanAktif || hariIni_().slice(0, 7)).slice(0, 7);
+  const r = hitungTunggakanBulan_(bln, peng);
+  if (!r.daftar.length) {
+    return '<b>' + judul + ' — Info Tunggakan Kas (Minggu 1–4)</b>\nBulan: ' + escHtmlTg_(r.bulan) +
+      '\nSemua siswa aktif (' + r.totalSiswa + ' siswa) sudah <b>Lunas Penuh</b> untuk Minggu 1–4!';
+  }
+  const baris = [
+    '<b>' + judul + ' — Info Tunggakan Kas (Minggu 1–4)</b>',
+    'Bulan: <b>' + escHtmlTg_(r.bulan) + '</b> · Kewajiban: ' + escHtmlTg_(formatRupiahServer_(r.kewajibanPerMinggu)) + '/minggu (' + escHtmlTg_(formatRupiahServer_(r.targetSebulan)) + '/bulan)',
+    'Siswa belum lunas: <b>' + r.jmlMenunggak + ' / ' + r.totalSiswa + ' siswa</b>',
+    ''
+  ];
+  r.daftar.slice(0, 35).forEach((x, i) => {
+    baris.push((i + 1) + '. <b>' + escHtmlTg_(x.NamaSiswa) + '</b> (' + escHtmlTg_(x.Kelas) + ') — ' +
+      escHtmlTg_(x.LabelMingguBelum) + ' · Total belum lunas: <b>' + escHtmlTg_(formatRupiahServer_(x.Kurang)) + '</b>');
+  });
+  if (r.daftar.length > 35) baris.push('... dan ' + (r.daftar.length - 35) + ' siswa lainnya.');
+  baris.push('', 'Total seluruh tunggakan (Minggu 1–4): <b>' + escHtmlTg_(formatRupiahServer_(r.totalTunggakanSemua)) + '</b>');
+  return baris.join('\n');
+}
+
+function kirimInfoTunggakanTelegram(token) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin', 'Bendahara']);
+    batasiLaju_('tg_tunggakan_' + sesi.id, 5, 300);
+    const cfg = bacaPengaturanTelegram_();
+    if (!cfg.tokenTersimpan) throw new Error('Token Bot Telegram belum diatur di Backup & Pengaturan.');
+    if (!cfg.chatId) throw new Error('Chat ID Grup Telegram belum diisi di Backup & Pengaturan.');
+    const pesan = formatPesanTunggakanBulan_();
+    const res = kirimTelegram_(cfg.chatId, pesan);
+    if (!res.ok) throw new Error('Gagal mengirim info tunggakan: ' + res.pesan);
+    catatAudit_(sesi, 'TAMBAH', 'Pengaturan', 'TG_TUNGGAKAN', 'Mengirim info tunggakan kas (Minggu 1–4) ke Telegram');
+    return { pesan: 'Info tunggakan kas (Minggu 1–4) berhasil dikirim ke Telegram.' };
+  });
+}
+
 function ujiNotifTelegram(token, targetChatId) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
@@ -291,7 +330,7 @@ function aktifkanWebhookTelegram(token) {
       { command: 'riwayat', description: 'Lihat 10 transaksi kas terbaru' },
       { command: 'cek', description: 'Cek status kas siswa (/cek NIS atau Nama)' },
       { command: 'rekap', description: 'Rekap kas minggu ini' },
-      { command: 'belumlunas', description: 'Daftar siswa belum lunas minggu ini' },
+      { command: 'belumlunas', description: 'Info tunggakan kas penuh Minggu 1–4 & total belum lunas' },
       { command: 'id', description: 'Lihat Chat ID grup/chat ini' },
       { command: 'bantuan', description: 'Panduan perintah bot kas' }
     ];
@@ -492,7 +531,7 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
       '/saldo — Cek saldo kas & status kas saat ini',
       '/riwayat — Lihat 10 transaksi kas terbaru',
       '/rekap — Ringkasan rekap kas minggu ini',
-      '/belumlunas — Daftar siswa belum lunas minggu ini',
+      '/belumlunas — Info tunggakan penuh Minggu 1–4 & total belum lunas',
       '/cek <i>NIS atau Nama</i> — Cek status & riwayat bayar siswa',
       'Contoh: <code>/cek 2026001</code> atau <code>/cek Ahmad</code>',
       '/id — Tampilkan Chat ID grup/chat ini'
@@ -540,7 +579,8 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
     const per = peng.periodeAktif;
     const wajib = kewajibanUntukPeriode_(per, peng);
     const siswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
-    const iuran = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === per);
+    const semuaIuran = bacaTabel_(SHEETS.IURAN, true);
+    const iuran = semuaIuran.filter(x => normPeriode_(x.Periode) === per);
     const peta = {};
     iuran.forEach(x => { const k = String(x.ID_Siswa); peta[k] = (peta[k] || 0) + (Number(x.Nominal) || 0); });
     let lunas = 0, cicil = 0, belum = 0, terkumpul = 0;
@@ -549,43 +589,30 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
       terkumpul += b;
       if (b >= wajib) lunas++; else if (b > 0) cicil++; else belum++;
     });
+    const tb = hitungTunggakanBulan_(peng.bulanAktif, peng, siswa, semuaIuran);
     return [
-      '<b>' + judul + ' — Rekap Kas Minggu Ini</b>',
-      'Periode: ' + escHtmlTg_(labelPeriodeServer_(per)),
-      'Kewajiban: ' + escHtmlTg_(formatRupiahServer_(wajib)) + '/siswa',
+      '<b>' + judul + ' — Rekap Kas</b>',
+      'Periode aktif: ' + escHtmlTg_(labelPeriodeServer_(per)),
+      'Kewajiban: ' + escHtmlTg_(formatRupiahServer_(wajib)) + '/minggu',
       '',
-      'Lunas: <b>' + lunas + '</b> siswa',
-      'Cicil: <b>' + cicil + '</b> siswa',
-      'Belum Bayar: <b>' + belum + '</b> siswa',
-      'Terkumpul: <b>' + escHtmlTg_(formatRupiahServer_(terkumpul)) + '</b> dari ' + escHtmlTg_(formatRupiahServer_(siswa.length * wajib))
+      '<b>Minggu Ini:</b>',
+      'Lunas: <b>' + lunas + '</b> · Cicil: <b>' + cicil + '</b> · Belum Bayar: <b>' + belum + '</b>',
+      'Terkumpul: <b>' + escHtmlTg_(formatRupiahServer_(terkumpul)) + '</b> dari ' + escHtmlTg_(formatRupiahServer_(siswa.length * wajib)),
+      '',
+      '<b>Rekap Bulan ' + escHtmlTg_(tb.bulan) + ' (Minggu 1–4):</b>',
+      'Lunas penuh M1–M4: <b>' + tb.jmlLunasPenuh + '</b> siswa',
+      'Belum lunas M1–M4: <b>' + tb.jmlMenunggak + '</b> siswa',
+      'Total tunggakan M1–M4: <b>' + escHtmlTg_(formatRupiahServer_(tb.totalTunggakanSemua)) + '</b>'
     ].join('\n');
   }
 
   if (cmd === '/belumlunas') {
-    const peng = bacaPengaturan_();
-    const per = peng.periodeAktif;
-    const wajib = kewajibanUntukPeriode_(per, peng);
-    const siswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
-    const iuran = bacaTabel_(SHEETS.IURAN, true).filter(x => normPeriode_(x.Periode) === per);
-    const peta = {};
-    iuran.forEach(x => { const k = String(x.ID_Siswa); peta[k] = (peta[k] || 0) + (Number(x.Nominal) || 0); });
-    const daftar = [];
-    siswa.forEach(s => {
-      const b = peta[String(s.ID)] || 0;
-      if (b < wajib) daftar.push({ nama: s.NamaSiswa, kelas: s.Kelas, kurang: wajib - b, st: b > 0 ? 'Cicil' : 'Belum Bayar' });
-    });
-    if (!daftar.length) return '<b>' + judul + '</b>\nSemua siswa aktif sudah lunas untuk ' + escHtmlTg_(labelPeriodeServer_(per)) + '!';
-    const baris = ['<b>' + judul + ' — Belum Lunas (' + daftar.length + ' siswa)</b>', 'Periode: ' + escHtmlTg_(labelPeriodeServer_(per)), ''];
-    daftar.slice(0, 30).forEach((x, i) => {
-      baris.push((i + 1) + '. ' + escHtmlTg_(x.nama) + ' (' + escHtmlTg_(x.kelas) + ') — kurang <b>' + escHtmlTg_(formatRupiahServer_(x.kurang)) + '</b> [' + x.st + ']');
-    });
-    if (daftar.length > 30) baris.push('... dan ' + (daftar.length - 30) + ' siswa lainnya.');
-    return baris.join('\n');
+    return formatPesanTunggakanBulan_();
   }
 
   if (cmd === '/cek') {
     const q = String(arg || '').trim().toLowerCase();
-    if (q.length < 2) return 'Ketik NIS atau nama siswa setelah perintah /cek.\nContoh: <code>/cek 2026001</code> atau <code>/cek Ahmad</code>';
+    if (q.length < 2) return 'Ketik NIS atau nama siswa setelah perintah /cek.\nContoh: <code>/cek 2026001</code> atau <code>/cek Rafano</code>';
     const semuaSiswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
     const cocok = semuaSiswa.filter(s => String(s.NIS).toLowerCase() === q || String(s.NamaSiswa).toLowerCase().indexOf(q) !== -1);
     if (!cocok.length) return 'Data siswa dengan kata kunci "<b>' + escHtmlTg_(arg) + '</b>" tidak ditemukan.';
@@ -594,22 +621,39 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
         cocok.slice(0, 8).map(s => '- <code>' + escHtmlTg_(s.NIS) + '</code> ' + escHtmlTg_(s.NamaSiswa) + ' (' + escHtmlTg_(s.Kelas) + ')').join('\n');
     }
     const peng = bacaPengaturan_();
-    const perMgg = peng.periodeAktif;
-    const perTamb = peng.bulanAktif + '-TAMBAHAN';
+    const bln = peng.bulanAktif;
+    const wajib = Number(peng.kewajibanIuran) || 5000;
+    const perTamb = bln + '-TAMBAHAN';
     const semuaIuran = bacaTabel_(SHEETS.IURAN, true);
     const blok = [];
     cocok.forEach(s => {
       const riw = semuaIuran.filter(x => String(x.ID_Siswa) === String(s.ID));
-      const bayarMgg = riw.filter(x => normPeriode_(x.Periode) === perMgg).reduce((a, x) => a + (Number(x.Nominal) || 0), 0);
-      const stMgg = bayarMgg >= peng.kewajibanIuran ? 'Lunas' : (bayarMgg > 0 ? 'Cicil (kurang ' + formatRupiahServer_(peng.kewajibanIuran - bayarMgg) + ')' : 'Belum Bayar (' + formatRupiahServer_(peng.kewajibanIuran) + ')');
+      const bayarPerMgg = { 1: 0, 2: 0, 3: 0, 4: 0 };
+      riw.forEach(x => {
+        const m = normPeriode_(x.Periode).match(/^(\d{4}-\d{2})-M([1-4])$/);
+        if (m && m[1] === bln) bayarPerMgg[Number(m[2])] += Number(x.Nominal) || 0;
+      });
+      const belumNums = [];
+      let totalKurang = 0;
+      const barisMgg = [1, 2, 3, 4].map(mg => {
+        const b = bayarPerMgg[mg] || 0;
+        const k = Math.max(0, wajib - b);
+        if (k > 0) { belumNums.push(mg); totalKurang += k; }
+        const st = b >= wajib ? 'Lunas (' + formatRupiahServer_(b) + ')' : (b > 0 ? 'Cicil (kurang ' + formatRupiahServer_(k) + ')' : 'Belum Bayar (' + formatRupiahServer_(wajib) + ')');
+        return '• Minggu ' + mg + ': <b>' + escHtmlTg_(st) + '</b>';
+      });
       const bayarTamb = riw.filter(x => normPeriode_(x.Periode) === perTamb).reduce((a, x) => a + (Number(x.Nominal) || 0), 0);
       const garis = [
         '<b>' + escHtmlTg_(s.NamaSiswa) + '</b> (' + escHtmlTg_(s.Kelas) + ' · NIS <code>' + escHtmlTg_(s.NIS) + '</code>)',
-        'Kas ' + escHtmlTg_(labelPeriodeServer_(perMgg)) + ': <b>' + escHtmlTg_(stMgg) + '</b>'
+        'Status Kas ' + escHtmlTg_(bln) + ' (Minggu 1–4):',
+        ...barisMgg,
+        totalKurang > 0
+          ? 'Total belum lunas (' + escHtmlTg_(ringkasRentangMinggu_(belumNums)) + '): <b>' + escHtmlTg_(formatRupiahServer_(totalKurang)) + '</b>'
+          : 'Status Bulan Ini: <b>Lunas Penuh (Minggu 1–4)</b>'
       ];
       if (bayarTamb > 0) {
         const stTamb = bayarTamb >= peng.nominalIuranTambahan ? 'Lunas' : ('Cicil (kurang ' + formatRupiahServer_(peng.nominalIuranTambahan - bayarTamb) + ')');
-        garis.push('Iuran Tambahan ' + escHtmlTg_(peng.bulanAktif) + ': <b>' + escHtmlTg_(stTamb) + '</b>');
+        garis.push('Iuran Tambahan ' + escHtmlTg_(bln) + ': <b>' + escHtmlTg_(stTamb) + '</b>');
       }
       const akhir = riw.slice(-5).reverse();
       if (akhir.length) {

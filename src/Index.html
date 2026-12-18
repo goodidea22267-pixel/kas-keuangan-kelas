@@ -244,12 +244,13 @@
           <div class="kepala-kartu">
             <div>
               <div class="baris-judul-badge">
-                <h3>Daftar Belum Bayar Minggu Ini</h3>
+                <h3>Daftar Tunggakan Kas (Minggu 1–4)</h3>
                 <span id="badge-belum-lunas" class="badge badge-peringatan">0 Siswa</span>
               </div>
-              <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas minggu ini.</p>
+              <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas Minggu 1–4 bulan ini.</p>
             </div>
             <div class="baris-aksi">
+              <button type="button" id="btn-kirim-tunggakan-dash" class="tombol kecil" data-roles="Admin,Bendahara">Kirim Info Tunggakan (Telegram)</button>
               <button type="button" id="btn-lihat-rekap-dash" class="tombol kecil">Lihat Rekap</button>
               <button type="button" id="btn-catat-dash" class="tombol tombol-tautan kecil" data-roles="Admin,Bendahara">Catat Pembayaran</button>
             </div>
@@ -257,7 +258,7 @@
           <div class="pembungkus-tabel">
             <table class="tabel">
               <thead>
-                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>No HP</th><th class="rata-kanan">Sisa Tagihan</th><th>Status</th></tr>
+                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>Belum Bayar</th><th class="rata-kanan">Total Belum Lunas</th><th>Status</th></tr>
               </thead>
               <tbody id="tbody-belum-lunas"></tbody>
             </table>
@@ -720,6 +721,7 @@
             <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
               <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = pakai Chat ID utama)">
               <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
+              <button type="button" id="btn-kirim-tunggakan-tg" class="tombol tombol-utama">Kirim Info Tunggakan (M1–M4)</button>
             </div>
           </div>
           </div>

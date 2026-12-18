@@ -736,12 +736,13 @@ textarea.input { min-height: 76px; resize: vertical; }
           <div class="kepala-kartu">
             <div>
               <div class="baris-judul-badge">
-                <h3>Daftar Belum Bayar Minggu Ini</h3>
+                <h3>Daftar Tunggakan Kas (Minggu 1–4)</h3>
                 <span id="badge-belum-lunas" class="badge badge-peringatan">0 Siswa</span>
               </div>
-              <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas minggu ini.</p>
+              <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas Minggu 1–4 bulan ini.</p>
             </div>
             <div class="baris-aksi">
+              <button type="button" id="btn-kirim-tunggakan-dash" class="tombol kecil" data-roles="Admin,Bendahara">Kirim Info Tunggakan (Telegram)</button>
               <button type="button" id="btn-lihat-rekap-dash" class="tombol kecil">Lihat Rekap</button>
               <button type="button" id="btn-catat-dash" class="tombol tombol-tautan kecil" data-roles="Admin,Bendahara">Catat Pembayaran</button>
             </div>
@@ -749,7 +750,7 @@ textarea.input { min-height: 76px; resize: vertical; }
           <div class="pembungkus-tabel">
             <table class="tabel">
               <thead>
-                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>No HP</th><th class="rata-kanan">Sisa Tagihan</th><th>Status</th></tr>
+                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>Belum Bayar</th><th class="rata-kanan">Total Belum Lunas</th><th>Status</th></tr>
               </thead>
               <tbody id="tbody-belum-lunas"></tbody>
             </table>
@@ -1212,6 +1213,7 @@ textarea.input { min-height: 76px; resize: vertical; }
             <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
               <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = pakai Chat ID utama)">
               <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
+              <button type="button" id="btn-kirim-tunggakan-tg" class="tombol tombol-utama">Kirim Info Tunggakan (M1–M4)</button>
             </div>
           </div>
           </div>
@@ -2014,7 +2016,7 @@ function renderDashboard(r, dariLokal) {
     const p0 = r.belumLunas[0];
     prevHp.classList.remove('disembunyikan');
     prevHp.replaceChildren(
-      el('div', {}, el('strong', {}, p0.NamaSiswa), el('span', {}, mingguLbl)),
+      el('div', {}, el('strong', {}, p0.NamaSiswa), el('span', {}, p0.LabelMingguBelum || mingguLbl)),
       el('div', { style: 'display:flex;align-items:center;gap:8px' }, badgeStatus(p0.Status), el('strong', {}, rupiah(p0.Kurang))));
   } else {
     prevHp.classList.add('disembunyikan');
@@ -2056,7 +2058,10 @@ function renderDashboard(r, dariLokal) {
         el('div', { class: 'ringkas-baris' },
           el('span', {}, 'Kewajiban: ', el('strong', {}, rupiah(sp.kewajiban))),
           el('span', {}, 'Sudah Dibayar: ', el('strong', { class: 'teks-sukses' }, rupiah(sp.dibayar))),
-          el('span', {}, 'Kekurangan: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang))))
+          el('span', {}, 'Kekurangan Minggu Ini: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang)))),
+        el('div', { class: 'ringkas-baris' },
+          el('span', {}, 'Tunggakan Bulan Ini (M1–M4): ', el('strong', {}, sp.tunggakanMingguLabel || '-')),
+          el('span', {}, 'Total Belum Lunas: ', el('strong', { class: Number(sp.tunggakanBulanKurang || 0) > 0 ? 'teks-bahaya' : 'teks-sukses' }, rupiah(sp.tunggakanBulanKurang || 0))))
       ];
       if (r.kasKurang || sp.dibayarTambahan > 0) {
         blokSiswa.push(el('div', { class: 'ringkas-baris' },
@@ -2072,18 +2077,20 @@ function renderDashboard(r, dariLokal) {
   } else {
     kartuSiswa.classList.add('disembunyikan');
     kartuBelum.classList.remove('disembunyikan');
-    $('badge-belum-lunas').textContent = r.jmlBelumLunas + ' Siswa';
-    $('ket-belum-lunas').textContent = 'Daftar siswa aktif yang belum melunasi kas ' + mingguLbl + ' sebesar ' + rupiah(r.kewajibanIuran) + '.';
+    const jmlTunggak = r.jmlMenunggakBulan !== undefined ? r.jmlMenunggakBulan : r.jmlBelumLunas;
+    $('badge-belum-lunas').textContent = jmlTunggak + ' Siswa';
+    $('ket-belum-lunas').textContent = 'Rekap penuh Minggu 1–4 bulan ' + (r.bulanIni || '-') +
+      ' · Total seluruh tunggakan: ' + rupiah(r.totalTunggakanBulan || 0) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Semua siswa aktif sudah lunas penuh untuk Minggu 1–4!')));
     } else {
       tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
         el('td', { 'data-label': 'NIS' }, x.NIS || '-'),
         el('td', { 'data-label': 'Nama Lengkap', class: 'teks-tebal' }, x.NamaSiswa),
         el('td', { 'data-label': 'Kelas' }, x.Kelas),
-        el('td', { 'data-label': 'No HP' }, x.NoHP || '-'),
-        el('td', { 'data-label': 'Sisa Tagihan', class: 'rata-kanan' }, rupiah(x.Kurang)),
+        el('td', { 'data-label': 'Belum Bayar' }, x.LabelMingguBelum || '-'),
+        el('td', { 'data-label': 'Total Belum Lunas', class: 'rata-kanan teks-bahaya teks-tebal' }, rupiah(x.Kurang)),
         el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
     }
   }
@@ -2794,6 +2801,10 @@ function inisialisasiKeuangan() {
       dataRekapIuranTerakhir.baris.map(x => [x.NIS, x.NamaSiswa, x.Kelas, x.Kewajiban, x.Dibayar, x.Kurang, x.Status]));
     unduhCsv('rekap-iuran-' + dataRekapIuranTerakhir.periode + '.csv', rows);
   });
+  $('btn-kirim-tunggakan-dash').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-kirim-tunggakan-dash'), 'Mengirim…', () => panggil('kirimInfoTunggakanTelegram', token));
+    if (res) toast(res.pesan || 'Info tunggakan Minggu 1–4 berhasil dikirim ke Telegram.', 'sukses');
+  });
   $('btn-lihat-rekap-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaTabIuran('rekap'); });
   $('btn-catat-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaFormIuran(null, null, 'mingguan'); });
 
@@ -2844,11 +2855,11 @@ function statusIuranSiswaMingguIni(siswa) {
   const cocok = bl.find(x => String(x.ID || '') === String(siswa.ID || '') || (siswa.NIS && String(x.NIS || '') === String(siswa.NIS)));
   const wajib = Number((ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.kewajibanIuran) || pengaturanApp.kewajibanIuran || 5000);
   if (cocok) {
-    const dibayar = Math.max(0, wajib - Number(cocok.Kurang || 0));
-    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: dibayar, wajib: wajib,
-      labelPita: 'Kas Minggu Ini: ' + (dibayar > 0 ? 'Dibayar ' + rupiah(dibayar) : 'Belum Bayar (' + rupiah(wajib) + ')') };
+    const lblMgg = cocok.LabelMingguBelum || 'Minggu 1–4';
+    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: Number(cocok.Dibayar || 0), wajib: wajib * 4,
+      labelPita: lblMgg + ' · Belum lunas: ' + rupiah(cocok.Kurang) };
   }
-  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib, wajib: wajib, labelPita: 'Kas Minggu Ini: Lunas (' + rupiah(wajib) + ')' };
+  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib * 4, wajib: wajib * 4, labelPita: 'Minggu 1–4: Lunas Penuh (' + rupiah(wajib * 4) + ')' };
 }
 
 function renderSiswa(st, dariLokal) {
@@ -2907,8 +2918,7 @@ function bukaDetailSiswa(o) {
       el('h3', { class: 'detail-judul' }, o.NamaSiswa),
       el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-'))),
     el('div', { class: 'detail-banner-kuning' },
-      !infoKas.aktif ? 'Status Siswa: Nonaktif'
-        : (infoKas.kurang > 0 ? 'Status Minggu Ini: Kurang ' + rupiah(infoKas.kurang) : 'Status Minggu Ini: Lunas')),
+      !infoKas.aktif ? 'Status Siswa: Nonaktif' : infoKas.labelPita),
     kartuKontak,
     el('div', { class: 'detail-kartu-putih' },
       el('h4', {}, 'Rincian Iuran Bulan ' + blnAktif),
@@ -3554,6 +3564,11 @@ function inisialisasiMaster() {
     if (!tujuan) { toast('Isi Chat ID Telegram terlebih dahulu atau klik Ambil Chat ID Otomatis.', 'error'); return; }
     const res = await denganLoading($('btn-tes-tg'), 'Mengirim…', () => panggil('ujiNotifTelegram', token, tujuan));
     if (res) toast(res.pesan || 'Pesan tes Telegram terkirim.', 'sukses');
+  });
+
+  $('btn-kirim-tunggakan-tg').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-kirim-tunggakan-tg'), 'Mengirim…', () => panggil('kirimInfoTunggakanTelegram', token));
+    if (res) toast(res.pesan || 'Info tunggakan Minggu 1–4 berhasil dikirim ke Telegram.', 'sukses');
   });
 
   $('btn-backup-manual').addEventListener('click', async () => {

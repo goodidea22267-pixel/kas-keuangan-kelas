@@ -323,13 +323,19 @@ function ujiTelegram_(t) {
     const out = doPost({ parameter: { tg: 'rahasia_palsu' }, postData: { contents: '{}' } }).getContent();
     return out === 'Forbidden';
   });
-  t.cek('Notifikasi Telegram: perintah /saldo, /riwayat, /rekap, /bantuan menghasilkan info kas', () => {
+  t.cek('Notifikasi Telegram: perintah /saldo, /riwayat, /rekap, /belumlunas, /bantuan menghasilkan info kas', () => {
     const b1 = formatBalasanTelegram_('12345', '/saldo', '');
     const b2 = formatBalasanTelegram_('12345', '/riwayat', '');
     const b3 = formatBalasanTelegram_('12345', '/rekap', '');
     const b4 = formatBalasanTelegram_('12345', '/bantuan', '');
-    return b1.indexOf('Saldo Kas Saat Ini') !== -1 && b2.indexOf('Riwayat') !== -1 && b3.indexOf('Rekap') !== -1 && b4.indexOf('/cek') !== -1;
+    const b5 = formatBalasanTelegram_('12345', '/belumlunas', '');
+    return b1.indexOf('Saldo Kas Saat Ini') !== -1 && b2.indexOf('Riwayat') !== -1 && b3.indexOf('Minggu 1–4') !== -1 && b4.indexOf('/cek') !== -1 && b5.indexOf('Minggu 1–4') !== -1;
   });
+  t.cek('Notifikasi Telegram: ringkasRentangMinggu_ format rentang M1–M4 tepat', () =>
+    ringkasRentangMinggu_([3, 4]) === 'Minggu 3–4' && ringkasRentangMinggu_([1, 2, 3, 4]) === 'Minggu 1–4' && ringkasRentangMinggu_([1, 3, 4]) === 'Minggu 1, 3–4');
+  if (t.siswa) {
+    t.ditolak('Notifikasi Telegram: Siswa kirim info tunggakan → ditolak', kirimInfoTunggakanTelegram(t.siswa), /akses/);
+  }
   if (t.bendahara) {
     t.ditolak('Notifikasi Telegram: Bendahara ubah pengaturan Telegram → ditolak', simpanPengaturanTelegram(t.bendahara, { aktif: 'Ya' }), /akses/);
     t.ditolak('Notifikasi Telegram: Bendahara kirim tes Telegram → ditolak', ujiNotifTelegram(t.bendahara, '123456789'), /akses/);

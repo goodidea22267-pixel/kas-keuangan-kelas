@@ -254,7 +254,7 @@ function doPost(e) {
       'daftarTransaksi', 'simpanTransaksi', 'hapusTransaksi', 'ringkasanDashboard', 'laporanKas',
       'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',
-      'simpanPengaturanTelegram', 'ujiNotifTelegram', 'ambilChatIdTelegram',
+      'simpanPengaturanTelegram', 'ujiNotifTelegram', 'kirimInfoTunggakanTelegram', 'ambilChatIdTelegram',
       'aktifkanWebhookTelegram', 'nonaktifkanWebhookTelegram', 'cekStatusBotTelegram', 'ambilRahasiaWebhookTelegram',
       'daftarPengguna', 'simpanPengguna', 'resetPasswordPengguna', 'ubahStatusPengguna'
     ];

@@ -31,7 +31,7 @@ function renderDashboard(r, dariLokal) {
     const p0 = r.belumLunas[0];
     prevHp.classList.remove('disembunyikan');
     prevHp.replaceChildren(
-      el('div', {}, el('strong', {}, p0.NamaSiswa), el('span', {}, mingguLbl)),
+      el('div', {}, el('strong', {}, p0.NamaSiswa), el('span', {}, p0.LabelMingguBelum || mingguLbl)),
       el('div', { style: 'display:flex;align-items:center;gap:8px' }, badgeStatus(p0.Status), el('strong', {}, rupiah(p0.Kurang))));
   } else {
     prevHp.classList.add('disembunyikan');
@@ -73,7 +73,10 @@ function renderDashboard(r, dariLokal) {
         el('div', { class: 'ringkas-baris' },
           el('span', {}, 'Kewajiban: ', el('strong', {}, rupiah(sp.kewajiban))),
           el('span', {}, 'Sudah Dibayar: ', el('strong', { class: 'teks-sukses' }, rupiah(sp.dibayar))),
-          el('span', {}, 'Kekurangan: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang))))
+          el('span', {}, 'Kekurangan Minggu Ini: ', el('strong', { class: sp.kurang > 0 ? 'teks-bahaya' : '' }, rupiah(sp.kurang)))),
+        el('div', { class: 'ringkas-baris' },
+          el('span', {}, 'Tunggakan Bulan Ini (M1–M4): ', el('strong', {}, sp.tunggakanMingguLabel || '-')),
+          el('span', {}, 'Total Belum Lunas: ', el('strong', { class: Number(sp.tunggakanBulanKurang || 0) > 0 ? 'teks-bahaya' : 'teks-sukses' }, rupiah(sp.tunggakanBulanKurang || 0))))
       ];
       if (r.kasKurang || sp.dibayarTambahan > 0) {
         blokSiswa.push(el('div', { class: 'ringkas-baris' },
@@ -89,18 +92,20 @@ function renderDashboard(r, dariLokal) {
   } else {
     kartuSiswa.classList.add('disembunyikan');
     kartuBelum.classList.remove('disembunyikan');
-    $('badge-belum-lunas').textContent = r.jmlBelumLunas + ' Siswa';
-    $('ket-belum-lunas').textContent = 'Daftar siswa aktif yang belum melunasi kas ' + mingguLbl + ' sebesar ' + rupiah(r.kewajibanIuran) + '.';
+    const jmlTunggak = r.jmlMenunggakBulan !== undefined ? r.jmlMenunggakBulan : r.jmlBelumLunas;
+    $('badge-belum-lunas').textContent = jmlTunggak + ' Siswa';
+    $('ket-belum-lunas').textContent = 'Rekap penuh Minggu 1–4 bulan ' + (r.bulanIni || '-') +
+      ' · Total seluruh tunggakan: ' + rupiah(r.totalTunggakanBulan || 0) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Semua siswa aktif sudah lunas penuh untuk Minggu 1–4!')));
     } else {
       tb.replaceChildren(...r.belumLunas.map(x => el('tr', {},
         el('td', { 'data-label': 'NIS' }, x.NIS || '-'),
         el('td', { 'data-label': 'Nama Lengkap', class: 'teks-tebal' }, x.NamaSiswa),
         el('td', { 'data-label': 'Kelas' }, x.Kelas),
-        el('td', { 'data-label': 'No HP' }, x.NoHP || '-'),
-        el('td', { 'data-label': 'Sisa Tagihan', class: 'rata-kanan' }, rupiah(x.Kurang)),
+        el('td', { 'data-label': 'Belum Bayar' }, x.LabelMingguBelum || '-'),
+        el('td', { 'data-label': 'Total Belum Lunas', class: 'rata-kanan teks-bahaya teks-tebal' }, rupiah(x.Kurang)),
         el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
     }
   }
@@ -810,6 +815,10 @@ function inisialisasiKeuangan() {
     const rows = [['NIS', 'Nama Siswa', 'Kelas', 'Kewajiban', 'Dibayar', 'Kurang', 'Status']].concat(
       dataRekapIuranTerakhir.baris.map(x => [x.NIS, x.NamaSiswa, x.Kelas, x.Kewajiban, x.Dibayar, x.Kurang, x.Status]));
     unduhCsv('rekap-iuran-' + dataRekapIuranTerakhir.periode + '.csv', rows);
+  });
+  $('btn-kirim-tunggakan-dash').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-kirim-tunggakan-dash'), 'Mengirim…', () => panggil('kirimInfoTunggakanTelegram', token));
+    if (res) toast(res.pesan || 'Info tunggakan Minggu 1–4 berhasil dikirim ke Telegram.', 'sukses');
   });
   $('btn-lihat-rekap-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaTabIuran('rekap'); });
   $('btn-catat-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaFormIuran(null, null, 'mingguan'); });

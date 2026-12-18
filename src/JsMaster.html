@@ -9,11 +9,11 @@ function statusIuranSiswaMingguIni(siswa) {
   const cocok = bl.find(x => String(x.ID || '') === String(siswa.ID || '') || (siswa.NIS && String(x.NIS || '') === String(siswa.NIS)));
   const wajib = Number((ringkasanDashboardTerakhir && ringkasanDashboardTerakhir.kewajibanIuran) || pengaturanApp.kewajibanIuran || 5000);
   if (cocok) {
-    const dibayar = Math.max(0, wajib - Number(cocok.Kurang || 0));
-    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: dibayar, wajib: wajib,
-      labelPita: 'Kas Minggu Ini: ' + (dibayar > 0 ? 'Dibayar ' + rupiah(dibayar) : 'Belum Bayar (' + rupiah(wajib) + ')') };
+    const lblMgg = cocok.LabelMingguBelum || 'Minggu 1–4';
+    return { aktif: true, status: cocok.Status || 'Belum Bayar', kurang: Number(cocok.Kurang || wajib), dibayar: Number(cocok.Dibayar || 0), wajib: wajib * 4,
+      labelPita: lblMgg + ' · Belum lunas: ' + rupiah(cocok.Kurang) };
   }
-  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib, wajib: wajib, labelPita: 'Kas Minggu Ini: Lunas (' + rupiah(wajib) + ')' };
+  return { aktif: true, status: 'Lunas', kurang: 0, dibayar: wajib * 4, wajib: wajib * 4, labelPita: 'Minggu 1–4: Lunas Penuh (' + rupiah(wajib * 4) + ')' };
 }
 
 function renderSiswa(st, dariLokal) {
@@ -72,8 +72,7 @@ function bukaDetailSiswa(o) {
       el('h3', { class: 'detail-judul' }, o.NamaSiswa),
       el('div', { class: 'detail-tgl' }, 'NIS ' + (o.NIS || '-') + ' · Kelas ' + (o.Kelas || '-'))),
     el('div', { class: 'detail-banner-kuning' },
-      !infoKas.aktif ? 'Status Siswa: Nonaktif'
-        : (infoKas.kurang > 0 ? 'Status Minggu Ini: Kurang ' + rupiah(infoKas.kurang) : 'Status Minggu Ini: Lunas')),
+      !infoKas.aktif ? 'Status Siswa: Nonaktif' : infoKas.labelPita),
     kartuKontak,
     el('div', { class: 'detail-kartu-putih' },
       el('h4', {}, 'Rincian Iuran Bulan ' + blnAktif),
@@ -719,6 +718,11 @@ function inisialisasiMaster() {
     if (!tujuan) { toast('Isi Chat ID Telegram terlebih dahulu atau klik Ambil Chat ID Otomatis.', 'error'); return; }
     const res = await denganLoading($('btn-tes-tg'), 'Mengirim…', () => panggil('ujiNotifTelegram', token, tujuan));
     if (res) toast(res.pesan || 'Pesan tes Telegram terkirim.', 'sukses');
+  });
+
+  $('btn-kirim-tunggakan-tg').addEventListener('click', async () => {
+    const res = await denganLoading($('btn-kirim-tunggakan-tg'), 'Mengirim…', () => panggil('kirimInfoTunggakanTelegram', token));
+    if (res) toast(res.pesan || 'Info tunggakan Minggu 1–4 berhasil dikirim ke Telegram.', 'sukses');
   });
 
   $('btn-backup-manual').addEventListener('click', async () => {

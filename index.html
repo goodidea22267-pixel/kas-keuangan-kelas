@@ -306,7 +306,10 @@ textarea.input { min-height: 76px; resize: vertical; }
 .kartu-siswa-m2:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(11, 110, 117, 0.09); }
 .ks-pita { padding: 8px 14px; font-size: 12px; font-weight: 700; color: #18181B; background: #FEF3C7; }
 .ks-pita-lunas { background: #CCF4F8; color: #0E343A; }
+.ks-pita-merah { background: #FEE2E2; color: #991B1B; }
 .ks-pita-nonaktif { background: #EDF2F4; color: #4A6068; }
+.kartu-m2-blok { padding: 0; overflow: hidden; }
+.kartu-m2-isi { padding: 16px 18px 18px; }
 .ks-isi { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
 .ks-badges { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ks-profil { display: flex; align-items: center; gap: 12px; }
@@ -314,6 +317,8 @@ textarea.input { min-height: 76px; resize: vertical; }
   width: 44px; height: 44px; border-radius: 999px; background: #CCF4F8; color: #0E343A;
   display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0;
 }
+.ks-avatar-merah { background: #FEE2E2; color: #B91C1C; }
+.ks-avatar-kuning { background: #FEF3C7; color: #854D0E; }
 .ks-avatar-abu { background: #E6EEF0; color: #4A6068; }
 .ks-info { min-width: 0; }
 .ks-nama { font-size: 15.5px; font-weight: 700; color: #18181B; line-height: 1.25; }
@@ -784,17 +789,23 @@ textarea.input { min-height: 76px; resize: vertical; }
               <option value="M5">Minggu 5</option>
               <option value="TAMBAHAN">Iuran Tambahan</option>
             </select>
-            <select id="filter-iuran-status" class="input" aria-label="Filter status">
+            <select id="filter-iuran-status" class="input disembunyikan" aria-label="Filter status">
               <option value="">Semua Status</option>
               <option value="Lunas">Lunas</option>
               <option value="Cicil">Cicil</option>
             </select>
           </div>
+          <div id="chip-iuran-status" class="chip-filter-bar" role="group" aria-label="Filter status iuran">
+            <button type="button" class="chip-filter aktif" data-status-iuran="">Semua</button>
+            <button type="button" class="chip-filter" data-status-iuran="Lunas">Lunas</button>
+            <button type="button" class="chip-filter" data-status-iuran="Cicil">Cicil</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-iuran"></p>
             <div id="pager-iuran-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-iuran" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -824,7 +835,8 @@ textarea.input { min-height: 76px; resize: vertical; }
             <button type="button" id="btn-csv-rekap-iuran" class="tombol">Ekspor CSV</button>
           </div>
           <div id="rekap-iuran-ringkasan" class="ringkas-baris" data-kosongkan></div>
-          <div class="pembungkus-tabel">
+          <div id="grid-rekap-iuran" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -854,7 +866,7 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-transaksi" class="input" type="search" placeholder="Cari kode, keterangan, kategori…">
-            <select id="filter-trx-jenis" class="input" aria-label="Filter jenis">
+            <select id="filter-trx-jenis" class="input disembunyikan" aria-label="Filter jenis">
               <option value="">Semua Jenis</option>
               <option value="Pemasukan">Pemasukan</option>
               <option value="Pengeluaran">Pengeluaran</option>
@@ -862,11 +874,17 @@ textarea.input { min-height: 76px; resize: vertical; }
             <input id="filter-trx-dari" class="input" type="date" aria-label="Dari tanggal">
             <input id="filter-trx-sampai" class="input" type="date" aria-label="Sampai tanggal">
           </div>
+          <div id="chip-trx-jenis" class="chip-filter-bar" role="group" aria-label="Filter jenis transaksi">
+            <button type="button" class="chip-filter aktif" data-jenis-trx="">Semua</button>
+            <button type="button" class="chip-filter" data-jenis-trx="Pemasukan">Pemasukan</button>
+            <button type="button" class="chip-filter" data-jenis-trx="Pengeluaran">Pengeluaran</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-transaksi"></p>
             <div id="pager-transaksi-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-transaksi" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -897,8 +915,13 @@ textarea.input { min-height: 76px; resize: vertical; }
         </div>
 
         <div class="kartu">
+          <div id="chip-lap-mode" class="chip-filter-bar" role="group" aria-label="Mode laporan">
+            <button type="button" class="chip-filter" data-mode-lap="harian">Harian</button>
+            <button type="button" class="chip-filter aktif" data-mode-lap="bulanan">Bulanan</button>
+            <button type="button" class="chip-filter" data-mode-lap="tahunan">Tahunan</button>
+          </div>
           <div class="bilah-filter">
-            <select id="lap-mode" class="input" aria-label="Jenis laporan">
+            <select id="lap-mode" class="input disembunyikan" aria-label="Jenis laporan">
               <option value="harian">Harian</option>
               <option value="bulanan" selected>Bulanan</option>
               <option value="tahunan">Tahunan</option>
@@ -912,8 +935,9 @@ textarea.input { min-height: 76px; resize: vertical; }
         </div>
 
         <div class="kartu">
-          <h3>Ringkasan per Kategori</h3>
-          <div class="pembungkus-tabel">
+          <h3 style="margin-bottom:12px">Ringkasan per Kategori</h3>
+          <div id="grid-lap-kategori" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Jenis</th><th>Kategori</th><th class="rata-kanan">Jumlah Transaksi</th><th class="rata-kanan">Total</th></tr>
@@ -928,7 +952,8 @@ textarea.input { min-height: 76px; resize: vertical; }
             <h3>Rincian Transaksi</h3>
             <span id="lap-ket-jumlah" class="redup kecil"></span>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-lap-transaksi" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -1000,17 +1025,23 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-kategori" class="input" type="search" placeholder="Cari nama kategori…">
-            <select id="filter-kategori-jenis" class="input" aria-label="Filter jenis kategori">
+            <select id="filter-kategori-jenis" class="input disembunyikan" aria-label="Filter jenis kategori">
               <option value="">Semua Jenis</option>
               <option value="Pemasukan">Pemasukan</option>
               <option value="Pengeluaran">Pengeluaran</option>
             </select>
           </div>
+          <div id="chip-kat-jenis" class="chip-filter-bar" role="group" aria-label="Filter jenis kategori">
+            <button type="button" class="chip-filter aktif" data-jenis-kat="">Semua</button>
+            <button type="button" class="chip-filter" data-jenis-kat="Pemasukan">Pemasukan</button>
+            <button type="button" class="chip-filter" data-jenis-kat="Pengeluaran">Pengeluaran</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-kategori"></p>
             <div id="pager-kategori-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-kategori" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Nama Kategori</th><th>Jenis</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr>
@@ -1034,7 +1065,7 @@ textarea.input { min-height: 76px; resize: vertical; }
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-audit" class="input" type="search" placeholder="Cari pelaku, data, rincian…">
-            <select id="filter-audit-aksi" class="input" aria-label="Filter aksi">
+            <select id="filter-audit-aksi" class="input disembunyikan" aria-label="Filter aksi">
               <option value="">Semua Aksi</option>
               <option value="TAMBAH">TAMBAH</option>
               <option value="UBAH">UBAH</option>
@@ -1051,11 +1082,18 @@ textarea.input { min-height: 76px; resize: vertical; }
               <option value="RiwayatBackup">RiwayatBackup</option>
             </select>
           </div>
+          <div id="chip-audit-aksi" class="chip-filter-bar" role="group" aria-label="Filter aksi audit">
+            <button type="button" class="chip-filter aktif" data-aksi-audit="">Semua</button>
+            <button type="button" class="chip-filter" data-aksi-audit="TAMBAH">Tambah</button>
+            <button type="button" class="chip-filter" data-aksi-audit="UBAH">Ubah</button>
+            <button type="button" class="chip-filter" data-aksi-audit="HAPUS">Hapus</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-audit"></p>
             <div id="pager-audit-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-audit" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Waktu</th><th>Pengguna</th><th>Peran</th><th>Aksi</th><th>Bagian</th><th>Rincian</th></tr>
@@ -1077,8 +1115,9 @@ textarea.input { min-height: 76px; resize: vertical; }
           </div>
         </div>
 
-        <div id="kartu-pengaturan" class="kartu" data-roles="Admin">
-          <h3>Pengaturan Kas Mingguan & Iuran Tambahan</h3>
+        <div id="kartu-pengaturan" class="kartu kartu-m2-blok" data-roles="Admin">
+          <div class="ks-pita ks-pita-lunas">Pengaturan Kas Mingguan & Iuran Tambahan</div>
+          <div class="kartu-m2-isi">
           <form id="form-pengaturan" class="form-pengaturan-grid" novalidate>
             <div class="medan">
               <label for="set-saldo-awal">Saldo Awal Kas (Rp) *</label>
@@ -1106,9 +1145,12 @@ textarea.input { min-height: 76px; resize: vertical; }
               <button type="submit" id="btn-simpan-pengaturan" class="tombol tombol-utama">Simpan Pengaturan</button>
             </div>
           </form>
+          </div>
         </div>
 
-        <div id="kartu-pengaturan-tg" class="kartu" data-roles="Admin">
+        <div id="kartu-pengaturan-tg" class="kartu kartu-m2-blok" data-roles="Admin">
+          <div class="ks-pita">Notifikasi Telegram Otomatis & Bot Tanya Kas</div>
+          <div class="kartu-m2-isi">
           <div class="kepala-kartu">
             <div>
               <h3>Notifikasi Telegram Otomatis (Bot Telegram)</h3>
@@ -1172,6 +1214,7 @@ textarea.input { min-height: 76px; resize: vertical; }
               <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
             </div>
           </div>
+          </div>
         </div>
 
         <div class="kartu">
@@ -1186,7 +1229,8 @@ textarea.input { min-height: 76px; resize: vertical; }
             <p class="redup kecil" id="status-backup"></p>
             <div id="pager-backup-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-backup" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Waktu</th><th>Nama File Backup</th><th>Jenis</th><th>Oleh</th><th>Tautan</th></tr>
@@ -1214,11 +1258,19 @@ textarea.input { min-height: 76px; resize: vertical; }
           <div class="bilah-filter">
             <input id="cari-pengguna" class="input" type="search" placeholder="Cari username atau nama lengkap…">
           </div>
+          <div id="chip-pengguna-role" class="chip-filter-bar" role="group" aria-label="Filter peran pengguna">
+            <button type="button" class="chip-filter aktif" data-role-pengguna="">Semua</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Admin">Admin</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Guru">Guru</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Bendahara">Bendahara</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Siswa">Siswa</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-pengguna"></p>
             <div id="pager-pengguna-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-pengguna" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Status</th><th>Aksi</th></tr>
@@ -2102,27 +2154,29 @@ let dTransaksi = null;
 
 function renderIuran(st, dariLokal) {
   $('status-iuran').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' pembayaran';
+  const grid = $('grid-kartu-iuran');
   const tb = $('tbody-iuran');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data pembayaran iuran.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data pembayaran iuran.')));
     return;
   }
-  const bolehHapus = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailIuran(o) }, 'Detail'),
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaKuitansi(o.ID) }, 'Kuitansi')
-    ];
-    if (bolehHapus) aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusIuran(o) }, 'Hapus'));
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'No Kuitansi' }, o.NoKuitansi || '…'),
-      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
-      el('td', { 'data-label': 'Siswa' }, o.NamaSiswa + (o.Kelas ? ' (' + o.Kelas + ')' : '')),
-      el('td', { 'data-label': 'Periode' }, labelPeriode(o.Periode)),
-      el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(o.Nominal)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.StatusBayar)),
-      el('td', { 'data-label': 'Pencatat' }, o.NamaPencatat || '-'),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const isTamb = /-TAMBAHAN$/i.test(String(o.Periode || ''));
+    const pitaCls = o.StatusBayar === 'Lunas' ? 'ks-pita ks-pita-lunas' : (o.StatusBayar === 'Belum Bayar' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, rupiah(o.Nominal) + ' · ' + labelPeriode(o.Periode)),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' },
+          el('span', { class: 'badge' }, isTamb ? 'Iuran Tambahan' : 'Iuran Mingguan'),
+          badgeStatus(o.StatusBayar)),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaSiswa || '-'),
+            el('div', { class: 'ks-meta' }, (o.NoKuitansi || '…') + ' · ' + (o.Tanggal || '-')),
+            el('div', { class: 'ks-meta' }, (o.Kelas || '-') + ' · Oleh ' + (o.NamaPencatat || '-')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailIuran(o) }, 'Lihat Detail')));
   }));
 }
 
@@ -2283,8 +2337,9 @@ async function muatRekapIuran() {
   const bln = $('rekap-iuran-periode').value || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
   const mgg = $('rekap-iuran-minggu').value || 'M1';
   const per = bln + '-' + mgg;
+  const grid = $('grid-rekap-iuran');
   const tb = $('tbody-rekap-iuran');
-  tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
+  grid.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat rekap…'));
   try {
     const r = await panggil('rekapIuranSiswa', token, per);
     dataRekapIuranTerakhir = r;
@@ -2295,19 +2350,29 @@ async function muatRekapIuran() {
       el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
       el('span', {}, 'Terkumpul: ', el('strong', {}, rupiah(r.totalTerkumpul) + ' / ' + rupiah(r.totalTarget))));
     if (!r.baris.length) {
+      grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data siswa aktif.'));
       tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa aktif.')));
       return;
     }
-    tb.replaceChildren(...r.baris.map(x => el('tr', {},
-      el('td', { 'data-label': 'NIS' }, x.NIS),
-      el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
-      el('td', { 'data-label': 'Kelas' }, x.Kelas),
-      el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
-      el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
-      el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+    const bisaCatat = pengguna && (pengguna.role === 'Admin' || pengguna.role === 'Bendahara');
+    grid.replaceChildren(...r.baris.map(x => {
+      const pitaCls = x.Status === 'Lunas' ? 'ks-pita ks-pita-lunas' : (x.Status === 'Belum Bayar' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+      return el('article', { class: 'kartu-siswa-m2' },
+        el('div', { class: pitaCls }, 'Dibayar: ' + rupiah(x.Dibayar) + ' / ' + rupiah(x.Kewajiban)),
+        el('div', { class: 'ks-isi' },
+          el('div', { class: 'ks-badges' }, el('span', { class: 'badge' }, labelPeriode(r.periode)), badgeStatus(x.Status)),
+          el('div', { class: 'ks-profil' },
+            el('span', { class: 'ks-avatar' }, inisialNama(x.NamaSiswa)),
+            el('div', { class: 'ks-info' },
+              el('div', { class: 'ks-nama' }, x.NamaSiswa),
+              el('div', { class: 'ks-meta' }, 'NIS: ' + (x.NIS || '-') + ' · ' + (x.Kelas || '-')),
+              el('div', { class: 'ks-meta' }, x.Kurang > 0 ? 'Sisa tagihan: ' + rupiah(x.Kurang) : 'Sudah lunas periode ini'))),
+          bisaCatat && x.Kurang > 0
+            ? el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaFormIuran({ ID_Siswa: x.ID, Periode: r.periode, Nominal: x.Kurang }, null, mgg === 'TAMBAHAN' ? 'tambahan' : 'mingguan') }, 'Catat Pembayaran')
+            : el('button', { type: 'button', class: 'ks-tombol-detail', disabled: '' }, x.Status === 'Lunas' ? 'Sudah Lunas' : 'Lihat di Riwayat')));
+    }));
   } catch (e) {
-    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat rekap iuran.'));
   }
 }
 
@@ -2383,29 +2448,29 @@ function cetakRekapIuran() {
 // ===== BLOK: TRANSAKSI_KAS =====
 function renderTransaksi(st, dariLokal) {
   $('status-transaksi').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' transaksi';
+  const grid = $('grid-kartu-transaksi');
   const tb = $('tbody-transaksi');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data transaksi kas.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '9', class: 'kosong' }, 'Belum ada data transaksi kas.')));
     return;
   }
-  const bolehHapus = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailTransaksi(o) }, 'Detail')];
-    if (o.ReferensiID) {
-      aksi.push(el('span', { class: 'redup kecil' }, 'Dari Iuran'));
-    } else if (bolehHapus) {
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusTransaksi(o) }, 'Hapus'));
-    }
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'Kode' }, o.KodeTransaksi || '…'),
-      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
-      el('td', { 'data-label': 'Jenis' }, badgeStatus(o.Jenis)),
-      el('td', { 'data-label': 'Kategori' }, o.NamaKategori || '-'),
-      el('td', { 'data-label': 'Keterangan' }, o.Keterangan),
-      el('td', { 'data-label': 'Nominal', class: 'rata-kanan ' + (o.Jenis === 'Pemasukan' ? 'teks-sukses' : 'teks-bahaya') }, rupiah(o.Nominal)),
-      el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(o.SaldoSetelah)),
-      el('td', { 'data-label': 'Nota' }, elGambar(o.BuktiNota, 200, o._pratinjau)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const masuk = o.Jenis === 'Pemasukan';
+    const pitaCls = masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah';
+    const badges = [badgeStatus(o.Jenis), el('span', { class: 'badge' }, o.NamaKategori || '-')];
+    if (o.BuktiNota || o._pratinjau) badges.push(el('span', { class: 'badge badge-sukses' }, 'Ada Nota'));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, (masuk ? '+ ' : '- ') + rupiah(o.Nominal) + ' · Saldo: ' + rupiah(o.SaldoSetelah)),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badges),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, masuk ? '+' : '−'),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, String(o.Keterangan || '-').slice(0, 64)),
+            el('div', { class: 'ks-meta' }, (o.KodeTransaksi || '…') + ' · ' + (o.Tanggal || '-')),
+            el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPencatat || '-') + (o.ReferensiID ? ' · Dari Iuran' : '')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(o) }, 'Lihat Detail')));
   }));
 }
 
@@ -2545,8 +2610,10 @@ function ubahModeLaporan() {
 async function muatLaporanKas() {
   const mode = $('lap-mode').value;
   const opsi = { mode: mode, tanggal: $('lap-tanggal').value, periode: $('lap-periode').value, tahun: $('lap-tahun').value };
-  const tbTrx = $('tbody-lap-transaksi');
-  tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat laporan…')));
+  const gridKat = $('grid-lap-kategori');
+  const gridTrx = $('grid-lap-transaksi');
+  gridKat.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat ringkasan…'));
+  gridTrx.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat laporan…'));
   try {
     const r = await panggil('laporanKas', token, opsi);
     dataLaporanTerakhir = r;
@@ -2559,32 +2626,44 @@ async function muatLaporanKas() {
       kartu('Total Pengeluaran', r.totalKeluar, 'teks-bahaya'),
       kartu('Saldo Akhir Periode', r.saldoAkhirPeriode, ''));
 
-    const tbKat = $('tbody-lap-kategori');
     if (!r.perKategori.length) {
-      tbKat.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+      gridKat.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Tidak ada transaksi pada periode ini.'));
     } else {
-      tbKat.replaceChildren(...r.perKategori.map(k => el('tr', {},
-        el('td', { 'data-label': 'Jenis' }, badgeStatus(k.Jenis)),
-        el('td', { 'data-label': 'Kategori' }, k.Kategori),
-        el('td', { 'data-label': 'Jumlah', class: 'rata-kanan' }, String(k.Jumlah)),
-        el('td', { 'data-label': 'Total', class: 'rata-kanan' }, rupiah(k.Total)))));
+      gridKat.replaceChildren(...r.perKategori.map(k => {
+        const masuk = k.Jenis === 'Pemasukan';
+        return el('article', { class: 'kartu-siswa-m2' },
+          el('div', { class: masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah' }, 'Total: ' + rupiah(k.Total)),
+          el('div', { class: 'ks-isi' },
+            el('div', { class: 'ks-badges' }, badgeStatus(k.Jenis), el('span', { class: 'badge' }, String(k.Jumlah) + ' transaksi')),
+            el('div', { class: 'ks-profil' },
+              el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, inisialNama(k.Kategori)),
+              el('div', { class: 'ks-info' },
+                el('div', { class: 'ks-nama' }, k.Kategori),
+                el('div', { class: 'ks-meta' }, 'Periode ' + (r.labelPeriode || '-'))))));
+      }));
     }
 
     $('lap-ket-jumlah').textContent = r.jumlahTransaksi + ' transaksi' + (r.terpotong ? ' (menampilkan 500 pertama)' : '');
     if (!r.transaksi.length) {
-      tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+      gridTrx.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Tidak ada transaksi pada periode ini.'));
     } else {
-      tbTrx.replaceChildren(...r.transaksi.map(t => el('tr', {},
-        el('td', { 'data-label': 'Kode' }, t.KodeTransaksi),
-        el('td', { 'data-label': 'Tanggal' }, t.Tanggal),
-        el('td', { 'data-label': 'Jenis' }, badgeStatus(t.Jenis)),
-        el('td', { 'data-label': 'Kategori' }, t.NamaKategori),
-        el('td', { 'data-label': 'Keterangan' }, t.Keterangan),
-        el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(t.Nominal)),
-        el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(t.SaldoSetelah)))));
+      gridTrx.replaceChildren(...r.transaksi.map(t => {
+        const masuk = t.Jenis === 'Pemasukan';
+        return el('article', { class: 'kartu-siswa-m2' },
+          el('div', { class: masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah' }, (masuk ? '+ ' : '- ') + rupiah(t.Nominal) + ' · Saldo: ' + rupiah(t.SaldoSetelah)),
+          el('div', { class: 'ks-isi' },
+            el('div', { class: 'ks-badges' }, badgeStatus(t.Jenis), el('span', { class: 'badge' }, t.NamaKategori || '-')),
+            el('div', { class: 'ks-profil' },
+              el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, masuk ? '+' : '−'),
+              el('div', { class: 'ks-info' },
+                el('div', { class: 'ks-nama' }, String(t.Keterangan || '-').slice(0, 64)),
+                el('div', { class: 'ks-meta' }, (t.KodeTransaksi || '-') + ' · ' + (t.Tanggal || '-')))),
+            el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(t) }, 'Lihat Detail')));
+      }));
     }
   } catch (e) {
-    tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat laporan.')));
+    gridKat.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat ringkasan.'));
+    gridTrx.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat laporan.'));
   }
 }
 
@@ -2686,6 +2765,13 @@ function inisialisasiKeuangan() {
   $('filter-iuran-periode').addEventListener('change', () => dIuran.cari(dIuran.st.q));
   $('filter-iuran-minggu').addEventListener('change', () => dIuran.cari(dIuran.st.q));
   $('filter-iuran-status').addEventListener('change', () => dIuran.cari(dIuran.st.q));
+  document.querySelectorAll('#chip-iuran-status [data-status-iuran]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-iuran-status .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-iuran-status').value = btn.dataset.statusIuran || '';
+      dIuran.cari(dIuran.st.q);
+    });
+  });
   $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran(null, null, 'mingguan'));
   $('btn-tambah-iuran-tambahan').addEventListener('click', () => bukaFormIuran(null, null, 'tambahan'));
   $('rekap-iuran-minggu').addEventListener('change', () => { $('rekap-iuran-minggu').dataset.diubah = '1'; });
@@ -2714,11 +2800,26 @@ function inisialisasiKeuangan() {
   const cariTrx = jedaKetik(q => dTransaksi.cari(q));
   $('cari-transaksi').addEventListener('input', e => cariTrx(e.target.value.trim()));
   $('filter-trx-jenis').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
+  document.querySelectorAll('#chip-trx-jenis [data-jenis-trx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-trx-jenis .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-trx-jenis').value = btn.dataset.jenisTrx || '';
+      dTransaksi.cari(dTransaksi.st.q);
+    });
+  });
   $('filter-trx-dari').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('filter-trx-sampai').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('btn-tambah-transaksi').addEventListener('click', () => bukaFormTransaksi());
 
   $('lap-mode').addEventListener('change', ubahModeLaporan);
+  document.querySelectorAll('#chip-lap-mode [data-mode-lap]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-lap-mode .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('lap-mode').value = btn.dataset.modeLap || 'bulanan';
+      ubahModeLaporan();
+      muatLaporanKas();
+    });
+  });
   $('btn-tampil-laporan').addEventListener('click', muatLaporanKas);
   $('btn-detail-laporan').addEventListener('click', bukaDetailLaporan);
   $('btn-cetak-laporan').addEventListener('click', cetakLaporanPdf);
@@ -2734,7 +2835,7 @@ function inisialisasiKeuangan() {
 
   <script>
 // ===== BLOK: MASTER_DATA =====
-let dSiswa = null, dKategori = null, dAudit = null, dBackup = null, dPengguna = null;
+let dSiswa = null, dKategori = null, dAudit = null, dBackup = null, dPengguna = null, filterRolePengguna = '';
 
 function statusIuranSiswaMingguIni(siswa) {
   const aktif = String(siswa.Status || 'Aktif') === 'Aktif';
@@ -2931,28 +3032,56 @@ function konfirmasiHapusSiswa(o) {
 
 function renderKategori(st, dariLokal) {
   $('status-kategori').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' kategori';
+  const grid = $('grid-kartu-kategori');
   const tb = $('tbody-kategori');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada kategori kas.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada kategori kas.')));
     return;
   }
-  const admin = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
+  grid.replaceChildren(...st.data.map(o => {
     const bawaan = String(o.NamaKategori).toLowerCase() === String(master.namaKategoriIuran || '').toLowerCase();
-    const aksi = [];
-    if (admin && !bawaan) {
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormKategori(o) }, 'Ubah'));
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusKategori(o) }, 'Hapus'));
-    } else {
-      aksi.push(el('span', { class: 'redup kecil' }, bawaan ? 'Bawaan sistem' : '-'));
-    }
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'Nama Kategori' }, o.NamaKategori),
-      el('td', { 'data-label': 'Jenis' }, badgeStatus(o.Jenis)),
-      el('td', { 'data-label': 'Keterangan' }, o.Keterangan || '-'),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+    const aktif = String(o.Status || 'Aktif') === 'Aktif';
+    const masuk = o.Jenis === 'Pemasukan';
+    const pitaCls = !aktif ? 'ks-pita ks-pita-nonaktif' : (masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita');
+    const badges = [badgeStatus(o.Jenis), badgeStatus(o.Status)];
+    if (bawaan) badges.push(el('span', { class: 'badge' }, 'Bawaan'));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, 'Kategori ' + (o.Jenis || '-') + (bawaan ? ' · Bawaan Sistem' : '')),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badges),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (!aktif ? ' ks-avatar-abu' : (masuk ? '' : ' ks-avatar-kuning')) }, inisialNama(o.NamaKategori)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaKategori),
+            el('div', { class: 'ks-meta' }, o.Keterangan || 'Tidak ada keterangan tambahan'))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailKategori(o) }, 'Lihat Detail')));
   }));
+}
+
+function bukaDetailKategori(o) {
+  const admin = pengguna && pengguna.role === 'Admin';
+  const bawaan = String(o.NamaKategori).toLowerCase() === String(master.namaKategoriIuran || '').toLowerCase();
+  const hero = [
+    kepalaDetailHero(o.Jenis || 'Kategori', badgeStatus(o.Status)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Kategori Kas'),
+      el('h3', { class: 'detail-judul' }, o.NamaKategori),
+      el('div', { class: 'detail-tgl' }, bawaan ? 'Kategori bawaan sistem (dilindungi)' : 'Kategori kustom kelas')),
+    el('div', { class: 'detail-banner-kuning' }, 'Jenis: ' + (o.Jenis || '-') + ' · Status: ' + (o.Status || 'Aktif')),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Keterangan Kategori'),
+      el('p', { style: 'margin:0' }, o.Keterangan || 'Belum ada keterangan untuk kategori ini.'))
+  ];
+  const bawah = [];
+  if (admin && !bawaan) {
+    bawah.push(el('div', { class: 'detail-aksi-2' },
+      el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => { tutupModal(); bukaFormKategori(o); } }, 'Ubah Kategori'),
+      el('button', { type: 'button', class: 'tombol tombol-bahaya', onclick: () => { tutupModal(); konfirmasiHapusKategori(o); } }, 'Hapus')));
+  } else {
+    bawah.push(el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+  }
+  bukaModalDetail(hero, bawah);
 }
 
 function bukaFormKategori(o, isian, galat) {
@@ -3014,35 +3143,93 @@ function konfirmasiHapusKategori(o) {
 // ===== BLOK: AUDIT_BACKUP_PENGGUNA =====
 function renderAudit(st, dariLokal) {
   $('status-audit').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' catatan';
+  const grid = $('grid-kartu-audit');
   const tb = $('tbody-audit');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada catatan audit.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '6', class: 'kosong' }, 'Belum ada catatan audit.')));
     return;
   }
-  tb.replaceChildren(...st.data.map(o => el('tr', {},
-    el('td', { 'data-label': 'Waktu' }, o.Waktu),
-    el('td', { 'data-label': 'Pengguna' }, o.NamaPengguna),
-    el('td', { 'data-label': 'Peran' }, el('span', { class: 'badge' }, o.Peran)),
-    el('td', { 'data-label': 'Aksi' }, badgeStatus(o.Aksi)),
-    el('td', { 'data-label': 'Bagian' }, o.Sheet),
-    el('td', { 'data-label': 'Rincian' }, o.Rincian))));
+  grid.replaceChildren(...st.data.map(o => {
+    const pitaCls = o.Aksi === 'TAMBAH' ? 'ks-pita ks-pita-lunas' : (o.Aksi === 'HAPUS' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+    const avCls = o.Aksi === 'HAPUS' ? 'ks-avatar ks-avatar-merah' : (o.Aksi === 'UBAH' ? 'ks-avatar ks-avatar-kuning' : 'ks-avatar');
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, (o.Waktu || '-') + ' · ' + (o.Sheet || '-')),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badgeStatus(o.Aksi), el('span', { class: 'badge' }, o.Peran || '-'), el('span', { class: 'badge' }, o.Sheet || '-')),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: avCls }, inisialNama(o.NamaPengguna)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaPengguna || '-'),
+            el('div', { class: 'ks-meta' }, String(o.Rincian || '-').slice(0, 72)))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailAudit(o) }, 'Lihat Detail')));
+  }));
+}
+
+function bukaDetailAudit(o) {
+  const hero = [
+    kepalaDetailHero(o.Sheet || 'Audit', badgeStatus(o.Aksi)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Catatan Audit Log'),
+      el('h3', { class: 'detail-judul' }, (o.Aksi || 'AKTIVITAS') + ' · ' + (o.Sheet || '-')),
+      el('div', { class: 'detail-tgl' }, o.Waktu || '-')),
+    el('div', { class: 'detail-banner-kuning' }, 'ID Data: ' + (o.ID_Data || '-')),
+    el('div', { class: 'detail-kartu-putih' },
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaPengguna)),
+          el('div', {},
+            el('div', { class: 'redup kecil' }, 'Dilakukan Oleh'),
+            el('strong', {}, o.NamaPengguna || '-'),
+            el('div', { class: 'redup kecil' }, 'Peran: ' + (o.Peran || '-')))))),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Rincian Perubahan'),
+      el('p', { style: 'margin:0;word-break:break-word' }, o.Rincian || '-'))
+  ];
+  bukaModalDetail(hero, [el('button', { type: 'button', class: 'tombol tombol-utama lebar-penuh', onclick: tutupModal }, 'Tutup')]);
 }
 
 function renderBackup(st, dariLokal) {
   $('status-backup').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' backup';
+  const grid = $('grid-kartu-backup');
   const tb = $('tbody-backup');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada riwayat backup.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada riwayat backup.')));
     return;
   }
-  tb.replaceChildren(...st.data.map(o => el('tr', {},
-    el('td', { 'data-label': 'Waktu' }, o.Waktu),
-    el('td', { 'data-label': 'Nama File' }, o.NamaFile),
-    el('td', { 'data-label': 'Jenis' }, el('span', { class: 'badge' }, o.Jenis)),
-    el('td', { 'data-label': 'Oleh' }, o.NamaPengguna),
-    el('td', { 'data-label': 'Tautan' }, o.LinkDrive
-      ? el('a', { href: o.LinkDrive, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'Buka Drive')
-      : el('span', { class: 'redup' }, '-')))));
+  grid.replaceChildren(...st.data.map(o => el('article', { class: 'kartu-siswa-m2' },
+    el('div', { class: 'ks-pita ks-pita-lunas' }, (o.Jenis || 'Backup') + ' · ' + (o.Waktu || '-')),
+    el('div', { class: 'ks-isi' },
+      el('div', { class: 'ks-badges' }, el('span', { class: 'badge badge-sukses' }, o.Jenis || 'Backup'), el('span', { class: 'badge' }, 'Google Drive')),
+      el('div', { class: 'ks-profil' },
+        el('span', { class: 'ks-avatar' }, 'BK'),
+        el('div', { class: 'ks-info' },
+          el('div', { class: 'ks-nama' }, o.NamaFile || 'Backup Kas'),
+          el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPengguna || 'Sistem')))),
+      el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailBackup(o) }, 'Lihat Detail')))));
+}
+
+function bukaDetailBackup(o) {
+  const hero = [
+    kepalaDetailHero(o.Jenis || 'Backup', el('span', { class: 'badge badge-sukses' }, 'Google Drive')),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Riwayat Backup Spreadsheet'),
+      el('h3', { class: 'detail-judul' }, o.NamaFile || 'Backup Kas'),
+      el('div', { class: 'detail-tgl' }, o.Waktu || '-')),
+    el('div', { class: 'detail-banner-kuning' }, 'Dibuat oleh: ' + (o.NamaPengguna || 'Sistem')),
+    el('div', { class: 'detail-kartu-putih' },
+      el('h4', {}, 'Informasi Cadangan'),
+      el('div', { class: 'detail-list-baris' },
+        el('div', {}, '1. Jenis Backup: ' + (o.Jenis || '-')),
+        el('div', {}, '2. Penyimpanan: Folder Backup Google Drive')))
+  ];
+  const bawah = [];
+  if (o.LinkDrive) {
+    bawah.push(el('a', { href: o.LinkDrive, target: '_blank', rel: 'noopener noreferrer', class: 'tombol tombol-utama lebar-penuh' }, 'Buka File di Google Drive →'));
+  }
+  bawah.push(el('button', { type: 'button', class: 'tombol lebar-penuh', onclick: tutupModal }, 'Tutup'));
+  bukaModalDetail(hero, bawah);
 }
 
 function isiFormPengaturan() {
@@ -3072,27 +3259,56 @@ function isiFormTg() {
 }
 
 function renderPengguna(st, dariLokal) {
-  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' akun';
+  const saring = filterRolePengguna ? st.data.filter(o => String(o.Role || '') === filterRolePengguna) : st.data;
+  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + saring.length.toLocaleString('id-ID') + ' akun' + (filterRolePengguna ? ' (' + filterRolePengguna + ')' : ' dari ' + st.total.toLocaleString('id-ID'));
+  const grid = $('grid-kartu-pengguna');
   const tb = $('tbody-pengguna');
-  if (!st.data.length) {
+  if (!saring.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada akun pengguna yang cocok.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada akun pengguna.')));
     return;
   }
-  tb.replaceChildren(...st.data.map(o => {
+  grid.replaceChildren(...saring.map(o => {
     const aktif = String(o.Status || 'Aktif') === 'Aktif';
-    const aksi = [
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaFormPengguna(o) }, 'Ubah'),
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaResetPassword(o) }, 'Reset PW'),
-      el('button', { type: 'button', class: 'tombol kecil ' + (aktif ? 'tombol-bahaya-teks' : ''),
-        onclick: () => ubahStatusAkun(o, aktif ? 'Nonaktif' : 'Aktif') }, aktif ? 'Nonaktifkan' : 'Aktifkan')
-    ];
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'Username' }, o.Username),
-      el('td', { 'data-label': 'Nama Lengkap' }, o.NamaLengkap),
-      el('td', { 'data-label': 'Peran' }, el('span', { class: 'badge' }, o.Role)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.Status)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: aktif ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-nonaktif' }, 'Peran: ' + (o.Role || '-') + ' · ' + (aktif ? 'Akun Aktif' : 'Nonaktif')),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badgeStatus(o.Status), el('span', { class: 'badge' }, o.Role || '-')),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (!aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaLengkap || o.Username)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaLengkap || '-'),
+            el('div', { class: 'ks-meta' }, '@' + (o.Username || '-')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailPengguna(o) }, 'Lihat Detail')));
   }));
+}
+
+function bukaDetailPengguna(o) {
+  const aktif = String(o.Status || 'Aktif') === 'Aktif';
+  const hero = [
+    kepalaDetailHero(o.Role || 'Akun', badgeStatus(o.Status)),
+    el('div', {},
+      el('div', { class: 'detail-sub-label' }, 'Akun Pengguna'),
+      el('h3', { class: 'detail-judul' }, o.NamaLengkap || '-'),
+      el('div', { class: 'detail-tgl' }, 'Username: @' + (o.Username || '-'))),
+    el('div', { class: 'detail-banner-kuning' }, 'Peran: ' + (o.Role || '-') + ' · Status: ' + (o.Status || 'Aktif')),
+    el('div', { class: 'detail-kartu-putih' },
+      el('div', { class: 'detail-entitas' },
+        el('div', { class: 'detail-entitas-kiri' },
+          el('span', { class: 'ks-avatar' + (!aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaLengkap || o.Username)),
+          el('div', {},
+            el('div', { class: 'redup kecil' }, 'Hak Akses'),
+            el('strong', {}, o.Role || '-'),
+            el('div', { class: 'redup kecil' }, 'Password tersimpan terenkripsi (PBKDF2)')))))
+  ];
+  const bawah = [
+    el('div', { class: 'detail-aksi-2' },
+      el('button', { type: 'button', class: 'tombol tombol-utama', onclick: () => { tutupModal(); bukaFormPengguna(o); } }, 'Ubah Akun'),
+      el('button', { type: 'button', class: 'tombol', onclick: () => { tutupModal(); bukaResetPassword(o); } }, 'Reset Password')),
+    el('button', { type: 'button', class: 'tombol lebar-penuh ' + (aktif ? 'tombol-bahaya' : 'tombol-utama'),
+      onclick: () => { tutupModal(); ubahStatusAkun(o, aktif ? 'Nonaktif' : 'Aktif'); } }, aktif ? 'Nonaktifkan Akun' : 'Aktifkan Kembali Akun')
+  ];
+  bukaModalDetail(hero, bawah);
 }
 
 function bukaFormPengguna(o, isian, galat) {
@@ -3222,15 +3438,36 @@ function inisialisasiMaster() {
   const cariKat = jedaKetik(q => dKategori.cari(q));
   $('cari-kategori').addEventListener('input', e => cariKat(e.target.value.trim()));
   $('filter-kategori-jenis').addEventListener('change', () => dKategori.cari(dKategori.st.q));
+  document.querySelectorAll('#chip-kat-jenis [data-jenis-kat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-kat-jenis .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-kategori-jenis').value = btn.dataset.jenisKat || '';
+      dKategori.cari(dKategori.st.q);
+    });
+  });
   $('btn-tambah-kategori').addEventListener('click', () => bukaFormKategori());
 
   const cariAudit = jedaKetik(q => dAudit.cari(q));
   $('cari-audit').addEventListener('input', e => cariAudit(e.target.value.trim()));
   $('filter-audit-aksi').addEventListener('change', () => dAudit.cari(dAudit.st.q));
+  document.querySelectorAll('#chip-audit-aksi [data-aksi-audit]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-audit-aksi .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-audit-aksi').value = btn.dataset.aksiAudit || '';
+      dAudit.cari(dAudit.st.q);
+    });
+  });
   $('filter-audit-sheet').addEventListener('change', () => dAudit.cari(dAudit.st.q));
 
   const cariPengguna = jedaKetik(q => dPengguna.cari(q));
   $('cari-pengguna').addEventListener('input', e => cariPengguna(e.target.value.trim()));
+  document.querySelectorAll('#chip-pengguna-role [data-role-pengguna]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-pengguna-role .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      filterRolePengguna = btn.dataset.rolePengguna || '';
+      renderPengguna(dPengguna.st, false);
+    });
+  });
   $('btn-tambah-pengguna').addEventListener('click', () => bukaFormPengguna());
 
   pasangValidasi($('form-pengaturan'), '');

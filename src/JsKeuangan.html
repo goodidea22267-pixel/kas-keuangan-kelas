@@ -171,27 +171,29 @@ let dTransaksi = null;
 
 function renderIuran(st, dariLokal) {
   $('status-iuran').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' pembayaran';
+  const grid = $('grid-kartu-iuran');
   const tb = $('tbody-iuran');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data pembayaran iuran.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '8', class: 'kosong' }, 'Belum ada data pembayaran iuran.')));
     return;
   }
-  const bolehHapus = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailIuran(o) }, 'Detail'),
-      el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaKuitansi(o.ID) }, 'Kuitansi')
-    ];
-    if (bolehHapus) aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusIuran(o) }, 'Hapus'));
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'No Kuitansi' }, o.NoKuitansi || '…'),
-      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
-      el('td', { 'data-label': 'Siswa' }, o.NamaSiswa + (o.Kelas ? ' (' + o.Kelas + ')' : '')),
-      el('td', { 'data-label': 'Periode' }, labelPeriode(o.Periode)),
-      el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(o.Nominal)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(o.StatusBayar)),
-      el('td', { 'data-label': 'Pencatat' }, o.NamaPencatat || '-'),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const isTamb = /-TAMBAHAN$/i.test(String(o.Periode || ''));
+    const pitaCls = o.StatusBayar === 'Lunas' ? 'ks-pita ks-pita-lunas' : (o.StatusBayar === 'Belum Bayar' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, rupiah(o.Nominal) + ' · ' + labelPeriode(o.Periode)),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' },
+          el('span', { class: 'badge' }, isTamb ? 'Iuran Tambahan' : 'Iuran Mingguan'),
+          badgeStatus(o.StatusBayar)),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' }, inisialNama(o.NamaSiswa)),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, o.NamaSiswa || '-'),
+            el('div', { class: 'ks-meta' }, (o.NoKuitansi || '…') + ' · ' + (o.Tanggal || '-')),
+            el('div', { class: 'ks-meta' }, (o.Kelas || '-') + ' · Oleh ' + (o.NamaPencatat || '-')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailIuran(o) }, 'Lihat Detail')));
   }));
 }
 
@@ -352,8 +354,9 @@ async function muatRekapIuran() {
   const bln = $('rekap-iuran-periode').value || pengaturanApp.bulanAktif || hariIniServer.slice(0, 7);
   const mgg = $('rekap-iuran-minggu').value || 'M1';
   const per = bln + '-' + mgg;
+  const grid = $('grid-rekap-iuran');
   const tb = $('tbody-rekap-iuran');
-  tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat rekap…')));
+  grid.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat rekap…'));
   try {
     const r = await panggil('rekapIuranSiswa', token, per);
     dataRekapIuranTerakhir = r;
@@ -364,19 +367,29 @@ async function muatRekapIuran() {
       el('span', {}, 'Belum Bayar: ', el('strong', { class: 'teks-bahaya' }, r.jmlBelum)),
       el('span', {}, 'Terkumpul: ', el('strong', {}, rupiah(r.totalTerkumpul) + ' / ' + rupiah(r.totalTarget))));
     if (!r.baris.length) {
+      grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data siswa aktif.'));
       tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Belum ada data siswa aktif.')));
       return;
     }
-    tb.replaceChildren(...r.baris.map(x => el('tr', {},
-      el('td', { 'data-label': 'NIS' }, x.NIS),
-      el('td', { 'data-label': 'Nama Siswa' }, x.NamaSiswa),
-      el('td', { 'data-label': 'Kelas' }, x.Kelas),
-      el('td', { 'data-label': 'Kewajiban', class: 'rata-kanan' }, rupiah(x.Kewajiban)),
-      el('td', { 'data-label': 'Dibayar', class: 'rata-kanan' }, rupiah(x.Dibayar)),
-      el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
-      el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)))));
+    const bisaCatat = pengguna && (pengguna.role === 'Admin' || pengguna.role === 'Bendahara');
+    grid.replaceChildren(...r.baris.map(x => {
+      const pitaCls = x.Status === 'Lunas' ? 'ks-pita ks-pita-lunas' : (x.Status === 'Belum Bayar' ? 'ks-pita ks-pita-merah' : 'ks-pita');
+      return el('article', { class: 'kartu-siswa-m2' },
+        el('div', { class: pitaCls }, 'Dibayar: ' + rupiah(x.Dibayar) + ' / ' + rupiah(x.Kewajiban)),
+        el('div', { class: 'ks-isi' },
+          el('div', { class: 'ks-badges' }, el('span', { class: 'badge' }, labelPeriode(r.periode)), badgeStatus(x.Status)),
+          el('div', { class: 'ks-profil' },
+            el('span', { class: 'ks-avatar' }, inisialNama(x.NamaSiswa)),
+            el('div', { class: 'ks-info' },
+              el('div', { class: 'ks-nama' }, x.NamaSiswa),
+              el('div', { class: 'ks-meta' }, 'NIS: ' + (x.NIS || '-') + ' · ' + (x.Kelas || '-')),
+              el('div', { class: 'ks-meta' }, x.Kurang > 0 ? 'Sisa tagihan: ' + rupiah(x.Kurang) : 'Sudah lunas periode ini'))),
+          bisaCatat && x.Kurang > 0
+            ? el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaFormIuran({ ID_Siswa: x.ID, Periode: r.periode, Nominal: x.Kurang }, null, mgg === 'TAMBAHAN' ? 'tambahan' : 'mingguan') }, 'Catat Pembayaran')
+            : el('button', { type: 'button', class: 'ks-tombol-detail', disabled: '' }, x.Status === 'Lunas' ? 'Sudah Lunas' : 'Lihat di Riwayat')));
+    }));
   } catch (e) {
-    tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat rekap iuran.')));
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat rekap iuran.'));
   }
 }
 
@@ -452,29 +465,29 @@ function cetakRekapIuran() {
 // ===== BLOK: TRANSAKSI_KAS =====
 function renderTransaksi(st, dariLokal) {
   $('status-transaksi').textContent = (dariLokal ? 'Memperbarui… · ' : '') + st.total.toLocaleString('id-ID') + ' transaksi';
+  const grid = $('grid-kartu-transaksi');
   const tb = $('tbody-transaksi');
   if (!st.data.length) {
+    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada data transaksi kas.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '9', class: 'kosong' }, 'Belum ada data transaksi kas.')));
     return;
   }
-  const bolehHapus = pengguna && pengguna.role === 'Admin';
-  tb.replaceChildren(...st.data.map(o => {
-    const aksi = [el('button', { type: 'button', class: 'tombol kecil', onclick: () => bukaDetailTransaksi(o) }, 'Detail')];
-    if (o.ReferensiID) {
-      aksi.push(el('span', { class: 'redup kecil' }, 'Dari Iuran'));
-    } else if (bolehHapus) {
-      aksi.push(el('button', { type: 'button', class: 'tombol kecil tombol-bahaya-teks', onclick: () => konfirmasiHapusTransaksi(o) }, 'Hapus'));
-    }
-    return el('tr', { class: o._baru ? 'baris-baru' : '' },
-      el('td', { 'data-label': 'Kode' }, o.KodeTransaksi || '…'),
-      el('td', { 'data-label': 'Tanggal' }, o.Tanggal),
-      el('td', { 'data-label': 'Jenis' }, badgeStatus(o.Jenis)),
-      el('td', { 'data-label': 'Kategori' }, o.NamaKategori || '-'),
-      el('td', { 'data-label': 'Keterangan' }, o.Keterangan),
-      el('td', { 'data-label': 'Nominal', class: 'rata-kanan ' + (o.Jenis === 'Pemasukan' ? 'teks-sukses' : 'teks-bahaya') }, rupiah(o.Nominal)),
-      el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(o.SaldoSetelah)),
-      el('td', { 'data-label': 'Nota' }, elGambar(o.BuktiNota, 200, o._pratinjau)),
-      el('td', { 'data-label': 'Aksi' }, el('div', { class: 'aksi-sel' }, aksi)));
+  grid.replaceChildren(...st.data.map(o => {
+    const masuk = o.Jenis === 'Pemasukan';
+    const pitaCls = masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah';
+    const badges = [badgeStatus(o.Jenis), el('span', { class: 'badge' }, o.NamaKategori || '-')];
+    if (o.BuktiNota || o._pratinjau) badges.push(el('span', { class: 'badge badge-sukses' }, 'Ada Nota'));
+    return el('article', { class: 'kartu-siswa-m2' },
+      el('div', { class: pitaCls }, (masuk ? '+ ' : '- ') + rupiah(o.Nominal) + ' · Saldo: ' + rupiah(o.SaldoSetelah)),
+      el('div', { class: 'ks-isi' },
+        el('div', { class: 'ks-badges' }, badges),
+        el('div', { class: 'ks-profil' },
+          el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, masuk ? '+' : '−'),
+          el('div', { class: 'ks-info' },
+            el('div', { class: 'ks-nama' }, String(o.Keterangan || '-').slice(0, 64)),
+            el('div', { class: 'ks-meta' }, (o.KodeTransaksi || '…') + ' · ' + (o.Tanggal || '-')),
+            el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPencatat || '-') + (o.ReferensiID ? ' · Dari Iuran' : '')))),
+        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(o) }, 'Lihat Detail')));
   }));
 }
 
@@ -614,8 +627,10 @@ function ubahModeLaporan() {
 async function muatLaporanKas() {
   const mode = $('lap-mode').value;
   const opsi = { mode: mode, tanggal: $('lap-tanggal').value, periode: $('lap-periode').value, tahun: $('lap-tahun').value };
-  const tbTrx = $('tbody-lap-transaksi');
-  tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'memuat' }, 'Memuat laporan…')));
+  const gridKat = $('grid-lap-kategori');
+  const gridTrx = $('grid-lap-transaksi');
+  gridKat.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat ringkasan…'));
+  gridTrx.replaceChildren(el('div', { class: 'memuat', style: 'grid-column:1/-1' }, 'Memuat laporan…'));
   try {
     const r = await panggil('laporanKas', token, opsi);
     dataLaporanTerakhir = r;
@@ -628,32 +643,44 @@ async function muatLaporanKas() {
       kartu('Total Pengeluaran', r.totalKeluar, 'teks-bahaya'),
       kartu('Saldo Akhir Periode', r.saldoAkhirPeriode, ''));
 
-    const tbKat = $('tbody-lap-kategori');
     if (!r.perKategori.length) {
-      tbKat.replaceChildren(el('tr', {}, el('td', { colspan: '4', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+      gridKat.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Tidak ada transaksi pada periode ini.'));
     } else {
-      tbKat.replaceChildren(...r.perKategori.map(k => el('tr', {},
-        el('td', { 'data-label': 'Jenis' }, badgeStatus(k.Jenis)),
-        el('td', { 'data-label': 'Kategori' }, k.Kategori),
-        el('td', { 'data-label': 'Jumlah', class: 'rata-kanan' }, String(k.Jumlah)),
-        el('td', { 'data-label': 'Total', class: 'rata-kanan' }, rupiah(k.Total)))));
+      gridKat.replaceChildren(...r.perKategori.map(k => {
+        const masuk = k.Jenis === 'Pemasukan';
+        return el('article', { class: 'kartu-siswa-m2' },
+          el('div', { class: masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah' }, 'Total: ' + rupiah(k.Total)),
+          el('div', { class: 'ks-isi' },
+            el('div', { class: 'ks-badges' }, badgeStatus(k.Jenis), el('span', { class: 'badge' }, String(k.Jumlah) + ' transaksi')),
+            el('div', { class: 'ks-profil' },
+              el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, inisialNama(k.Kategori)),
+              el('div', { class: 'ks-info' },
+                el('div', { class: 'ks-nama' }, k.Kategori),
+                el('div', { class: 'ks-meta' }, 'Periode ' + (r.labelPeriode || '-'))))));
+      }));
     }
 
     $('lap-ket-jumlah').textContent = r.jumlahTransaksi + ' transaksi' + (r.terpotong ? ' (menampilkan 500 pertama)' : '');
     if (!r.transaksi.length) {
-      tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Tidak ada transaksi pada periode ini.')));
+      gridTrx.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Tidak ada transaksi pada periode ini.'));
     } else {
-      tbTrx.replaceChildren(...r.transaksi.map(t => el('tr', {},
-        el('td', { 'data-label': 'Kode' }, t.KodeTransaksi),
-        el('td', { 'data-label': 'Tanggal' }, t.Tanggal),
-        el('td', { 'data-label': 'Jenis' }, badgeStatus(t.Jenis)),
-        el('td', { 'data-label': 'Kategori' }, t.NamaKategori),
-        el('td', { 'data-label': 'Keterangan' }, t.Keterangan),
-        el('td', { 'data-label': 'Nominal', class: 'rata-kanan' }, rupiah(t.Nominal)),
-        el('td', { 'data-label': 'Saldo', class: 'rata-kanan' }, rupiah(t.SaldoSetelah)))));
+      gridTrx.replaceChildren(...r.transaksi.map(t => {
+        const masuk = t.Jenis === 'Pemasukan';
+        return el('article', { class: 'kartu-siswa-m2' },
+          el('div', { class: masuk ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-merah' }, (masuk ? '+ ' : '- ') + rupiah(t.Nominal) + ' · Saldo: ' + rupiah(t.SaldoSetelah)),
+          el('div', { class: 'ks-isi' },
+            el('div', { class: 'ks-badges' }, badgeStatus(t.Jenis), el('span', { class: 'badge' }, t.NamaKategori || '-')),
+            el('div', { class: 'ks-profil' },
+              el('span', { class: 'ks-avatar' + (masuk ? '' : ' ks-avatar-merah') }, masuk ? '+' : '−'),
+              el('div', { class: 'ks-info' },
+                el('div', { class: 'ks-nama' }, String(t.Keterangan || '-').slice(0, 64)),
+                el('div', { class: 'ks-meta' }, (t.KodeTransaksi || '-') + ' · ' + (t.Tanggal || '-')))),
+            el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailTransaksi(t) }, 'Lihat Detail')));
+      }));
     }
   } catch (e) {
-    tbTrx.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Gagal memuat laporan.')));
+    gridKat.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat ringkasan.'));
+    gridTrx.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Gagal memuat laporan.'));
   }
 }
 
@@ -755,6 +782,13 @@ function inisialisasiKeuangan() {
   $('filter-iuran-periode').addEventListener('change', () => dIuran.cari(dIuran.st.q));
   $('filter-iuran-minggu').addEventListener('change', () => dIuran.cari(dIuran.st.q));
   $('filter-iuran-status').addEventListener('change', () => dIuran.cari(dIuran.st.q));
+  document.querySelectorAll('#chip-iuran-status [data-status-iuran]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-iuran-status .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-iuran-status').value = btn.dataset.statusIuran || '';
+      dIuran.cari(dIuran.st.q);
+    });
+  });
   $('btn-tambah-iuran').addEventListener('click', () => bukaFormIuran(null, null, 'mingguan'));
   $('btn-tambah-iuran-tambahan').addEventListener('click', () => bukaFormIuran(null, null, 'tambahan'));
   $('rekap-iuran-minggu').addEventListener('change', () => { $('rekap-iuran-minggu').dataset.diubah = '1'; });
@@ -783,11 +817,26 @@ function inisialisasiKeuangan() {
   const cariTrx = jedaKetik(q => dTransaksi.cari(q));
   $('cari-transaksi').addEventListener('input', e => cariTrx(e.target.value.trim()));
   $('filter-trx-jenis').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
+  document.querySelectorAll('#chip-trx-jenis [data-jenis-trx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-trx-jenis .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('filter-trx-jenis').value = btn.dataset.jenisTrx || '';
+      dTransaksi.cari(dTransaksi.st.q);
+    });
+  });
   $('filter-trx-dari').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('filter-trx-sampai').addEventListener('change', () => dTransaksi.cari(dTransaksi.st.q));
   $('btn-tambah-transaksi').addEventListener('click', () => bukaFormTransaksi());
 
   $('lap-mode').addEventListener('change', ubahModeLaporan);
+  document.querySelectorAll('#chip-lap-mode [data-mode-lap]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#chip-lap-mode .chip-filter').forEach(c => c.classList.toggle('aktif', c === btn));
+      $('lap-mode').value = btn.dataset.modeLap || 'bulanan';
+      ubahModeLaporan();
+      muatLaporanKas();
+    });
+  });
   $('btn-tampil-laporan').addEventListener('click', muatLaporanKas);
   $('btn-detail-laporan').addEventListener('click', bukaDetailLaporan);
   $('btn-cetak-laporan').addEventListener('click', cetakLaporanPdf);

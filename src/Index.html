@@ -297,17 +297,23 @@
               <option value="M5">Minggu 5</option>
               <option value="TAMBAHAN">Iuran Tambahan</option>
             </select>
-            <select id="filter-iuran-status" class="input" aria-label="Filter status">
+            <select id="filter-iuran-status" class="input disembunyikan" aria-label="Filter status">
               <option value="">Semua Status</option>
               <option value="Lunas">Lunas</option>
               <option value="Cicil">Cicil</option>
             </select>
           </div>
+          <div id="chip-iuran-status" class="chip-filter-bar" role="group" aria-label="Filter status iuran">
+            <button type="button" class="chip-filter aktif" data-status-iuran="">Semua</button>
+            <button type="button" class="chip-filter" data-status-iuran="Lunas">Lunas</button>
+            <button type="button" class="chip-filter" data-status-iuran="Cicil">Cicil</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-iuran"></p>
             <div id="pager-iuran-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-iuran" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -337,7 +343,8 @@
             <button type="button" id="btn-csv-rekap-iuran" class="tombol">Ekspor CSV</button>
           </div>
           <div id="rekap-iuran-ringkasan" class="ringkas-baris" data-kosongkan></div>
-          <div class="pembungkus-tabel">
+          <div id="grid-rekap-iuran" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -367,7 +374,7 @@
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-transaksi" class="input" type="search" placeholder="Cari kode, keterangan, kategori…">
-            <select id="filter-trx-jenis" class="input" aria-label="Filter jenis">
+            <select id="filter-trx-jenis" class="input disembunyikan" aria-label="Filter jenis">
               <option value="">Semua Jenis</option>
               <option value="Pemasukan">Pemasukan</option>
               <option value="Pengeluaran">Pengeluaran</option>
@@ -375,11 +382,17 @@
             <input id="filter-trx-dari" class="input" type="date" aria-label="Dari tanggal">
             <input id="filter-trx-sampai" class="input" type="date" aria-label="Sampai tanggal">
           </div>
+          <div id="chip-trx-jenis" class="chip-filter-bar" role="group" aria-label="Filter jenis transaksi">
+            <button type="button" class="chip-filter aktif" data-jenis-trx="">Semua</button>
+            <button type="button" class="chip-filter" data-jenis-trx="Pemasukan">Pemasukan</button>
+            <button type="button" class="chip-filter" data-jenis-trx="Pengeluaran">Pengeluaran</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-transaksi"></p>
             <div id="pager-transaksi-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-transaksi" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -410,8 +423,13 @@
         </div>
 
         <div class="kartu">
+          <div id="chip-lap-mode" class="chip-filter-bar" role="group" aria-label="Mode laporan">
+            <button type="button" class="chip-filter" data-mode-lap="harian">Harian</button>
+            <button type="button" class="chip-filter aktif" data-mode-lap="bulanan">Bulanan</button>
+            <button type="button" class="chip-filter" data-mode-lap="tahunan">Tahunan</button>
+          </div>
           <div class="bilah-filter">
-            <select id="lap-mode" class="input" aria-label="Jenis laporan">
+            <select id="lap-mode" class="input disembunyikan" aria-label="Jenis laporan">
               <option value="harian">Harian</option>
               <option value="bulanan" selected>Bulanan</option>
               <option value="tahunan">Tahunan</option>
@@ -425,8 +443,9 @@
         </div>
 
         <div class="kartu">
-          <h3>Ringkasan per Kategori</h3>
-          <div class="pembungkus-tabel">
+          <h3 style="margin-bottom:12px">Ringkasan per Kategori</h3>
+          <div id="grid-lap-kategori" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Jenis</th><th>Kategori</th><th class="rata-kanan">Jumlah Transaksi</th><th class="rata-kanan">Total</th></tr>
@@ -441,7 +460,8 @@
             <h3>Rincian Transaksi</h3>
             <span id="lap-ket-jumlah" class="redup kecil"></span>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-lap-transaksi" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr>
@@ -513,17 +533,23 @@
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-kategori" class="input" type="search" placeholder="Cari nama kategori…">
-            <select id="filter-kategori-jenis" class="input" aria-label="Filter jenis kategori">
+            <select id="filter-kategori-jenis" class="input disembunyikan" aria-label="Filter jenis kategori">
               <option value="">Semua Jenis</option>
               <option value="Pemasukan">Pemasukan</option>
               <option value="Pengeluaran">Pengeluaran</option>
             </select>
           </div>
+          <div id="chip-kat-jenis" class="chip-filter-bar" role="group" aria-label="Filter jenis kategori">
+            <button type="button" class="chip-filter aktif" data-jenis-kat="">Semua</button>
+            <button type="button" class="chip-filter" data-jenis-kat="Pemasukan">Pemasukan</button>
+            <button type="button" class="chip-filter" data-jenis-kat="Pengeluaran">Pengeluaran</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-kategori"></p>
             <div id="pager-kategori-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-kategori" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Nama Kategori</th><th>Jenis</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr>
@@ -547,7 +573,7 @@
         <div class="kartu">
           <div class="bilah-filter">
             <input id="cari-audit" class="input" type="search" placeholder="Cari pelaku, data, rincian…">
-            <select id="filter-audit-aksi" class="input" aria-label="Filter aksi">
+            <select id="filter-audit-aksi" class="input disembunyikan" aria-label="Filter aksi">
               <option value="">Semua Aksi</option>
               <option value="TAMBAH">TAMBAH</option>
               <option value="UBAH">UBAH</option>
@@ -564,11 +590,18 @@
               <option value="RiwayatBackup">RiwayatBackup</option>
             </select>
           </div>
+          <div id="chip-audit-aksi" class="chip-filter-bar" role="group" aria-label="Filter aksi audit">
+            <button type="button" class="chip-filter aktif" data-aksi-audit="">Semua</button>
+            <button type="button" class="chip-filter" data-aksi-audit="TAMBAH">Tambah</button>
+            <button type="button" class="chip-filter" data-aksi-audit="UBAH">Ubah</button>
+            <button type="button" class="chip-filter" data-aksi-audit="HAPUS">Hapus</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-audit"></p>
             <div id="pager-audit-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-audit" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Waktu</th><th>Pengguna</th><th>Peran</th><th>Aksi</th><th>Bagian</th><th>Rincian</th></tr>
@@ -590,8 +623,9 @@
           </div>
         </div>
 
-        <div id="kartu-pengaturan" class="kartu" data-roles="Admin">
-          <h3>Pengaturan Kas Mingguan & Iuran Tambahan</h3>
+        <div id="kartu-pengaturan" class="kartu kartu-m2-blok" data-roles="Admin">
+          <div class="ks-pita ks-pita-lunas">Pengaturan Kas Mingguan & Iuran Tambahan</div>
+          <div class="kartu-m2-isi">
           <form id="form-pengaturan" class="form-pengaturan-grid" novalidate>
             <div class="medan">
               <label for="set-saldo-awal">Saldo Awal Kas (Rp) *</label>
@@ -619,9 +653,12 @@
               <button type="submit" id="btn-simpan-pengaturan" class="tombol tombol-utama">Simpan Pengaturan</button>
             </div>
           </form>
+          </div>
         </div>
 
-        <div id="kartu-pengaturan-tg" class="kartu" data-roles="Admin">
+        <div id="kartu-pengaturan-tg" class="kartu kartu-m2-blok" data-roles="Admin">
+          <div class="ks-pita">Notifikasi Telegram Otomatis & Bot Tanya Kas</div>
+          <div class="kartu-m2-isi">
           <div class="kepala-kartu">
             <div>
               <h3>Notifikasi Telegram Otomatis (Bot Telegram)</h3>
@@ -685,6 +722,7 @@
               <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
             </div>
           </div>
+          </div>
         </div>
 
         <div class="kartu">
@@ -699,7 +737,8 @@
             <p class="redup kecil" id="status-backup"></p>
             <div id="pager-backup-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-backup" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Waktu</th><th>Nama File Backup</th><th>Jenis</th><th>Oleh</th><th>Tautan</th></tr>
@@ -727,11 +766,19 @@
           <div class="bilah-filter">
             <input id="cari-pengguna" class="input" type="search" placeholder="Cari username atau nama lengkap…">
           </div>
+          <div id="chip-pengguna-role" class="chip-filter-bar" role="group" aria-label="Filter peran pengguna">
+            <button type="button" class="chip-filter aktif" data-role-pengguna="">Semua</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Admin">Admin</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Guru">Guru</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Bendahara">Bendahara</button>
+            <button type="button" class="chip-filter" data-role-pengguna="Siswa">Siswa</button>
+          </div>
           <div class="kepala-daftar">
             <p class="redup kecil" id="status-pengguna"></p>
             <div id="pager-pengguna-atas" class="pager pager-atas"></div>
           </div>
-          <div class="pembungkus-tabel">
+          <div id="grid-kartu-pengguna" class="grid-kartu-siswa" data-kosongkan></div>
+          <div class="pembungkus-tabel disembunyikan">
             <table class="tabel">
               <thead>
                 <tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Status</th><th>Aksi</th></tr>

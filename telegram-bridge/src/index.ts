@@ -5,9 +5,18 @@ const DEDUP_TTL_SECONDS = 120;
 const REPLY_KEYBOARD_BUTTONS = new Set([
 	"💰 Saldo Kas",
 	"📋 Riwayat Kas",
+	"📈 Pemasukan",
+	"📉 Pengeluaran",
 	"📊 Rekap Kas",
 	"⚠️ Tunggakan M1–M4",
+	"⚠️ Tunggakan",
+	"📑 Laporan Kas",
 	"🔍 Cek Siswa",
+	"➕ Input Admin",
+	"💵 Catat Bayar Siswa",
+	"📈 Catat Pemasukan",
+	"📉 Catat Pengeluaran",
+	"❌ Batal Input",
 	"ℹ️ Bantuan",
 	"❌ Tutup Menu",
 ]);

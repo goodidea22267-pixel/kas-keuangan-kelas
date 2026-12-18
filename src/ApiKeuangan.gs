@@ -6,6 +6,106 @@ function nomorUrutDokumen_(kunci, awalan) {
   return awalan + '-' + String(n).padStart(4, '0');
 }
 
+function namaPencatatDariId_(idCat, petaUser) {
+  const k = String(idCat || '').trim();
+  if (!k) return '-';
+  if (petaUser && petaUser[k]) return petaUser[k];
+  if (k.indexOf('TG:') === 0) return 'Telegram (' + k.slice(3) + ')';
+  return k;
+}
+
+function tambahSatuBulan_(ym) {
+  const p = String(ym || '').split('-').map(Number);
+  if (p.length !== 2 || !p[0] || !p[1]) return hariIni_().slice(0, 7);
+  let y = p[0], m = p[1] + 1;
+  if (m > 12) { m = 1; y++; }
+  return y + '-' + String(m).padStart(2, '0');
+}
+
+function uraiDaftarPeriode_(rawPeriode, peng) {
+  const p = peng || bacaPengaturan_();
+  const blnAktif = String(p.bulanAktif || hariIni_().slice(0, 7));
+  const raw = String(rawPeriode === null || rawPeriode === undefined ? '' : rawPeriode).trim().toUpperCase();
+  if (!raw || raw === 'AUTO' || raw === 'OTOMATIS') {
+    return { auto: true, daftar: [] };
+  }
+  const hasil = [];
+  const sudah = {};
+  const tambah = per => {
+    const sah = periodeSah_(per, 'Periode');
+    if (!sudah[sah]) {
+      sudah[sah] = true;
+      hasil.push(sah);
+    }
+  };
+  const ekspansiBulan = ym => {
+    for (let w = 1; w <= 4; w++) tambah(ym + '-M' + w);
+  };
+  const bagian = raw.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+  for (let i = 0; i < bagian.length; i++) {
+    const token = bagian[i];
+    // Rentang bulan: YYYY-MM..YYYY-MM atau YYYY-MM s/d YYYY-MM
+    let m = token.match(/^(\d{4}-(0[1-9]|1[0-2]))\s*(?:\.\.|S\/D|SD|TO)\s*(\d{4}-(0[1-9]|1[0-2]))$/);
+    if (m) {
+      let cur = m[1], akhir = m[3];
+      if (cur > akhir) throw new Error('Rentang bulan tidak valid: ' + cur + ' lebih besar dari ' + akhir + '.');
+      let hitung = 0;
+      while (cur <= akhir && hitung < 12) {
+        ekspansiBulan(cur);
+        cur = tambahSatuBulan_(cur);
+        hitung++;
+      }
+      continue;
+    }
+    // Rentang minggu penuh: YYYY-MM-M1..YYYY-MM-M4
+    m = token.match(/^(\d{4}-(0[1-9]|1[0-2]))-M([1-4])\s*(?:\.\.|S\/D|SD|TO)\s*(\d{4}-(0[1-9]|1[0-2]))-M([1-4])$/);
+    if (m) {
+      let curB = m[1], curW = Number(m[3]);
+      const akhB = m[4], akhW = Number(m[5]);
+      if (curB > akhB || (curB === akhB && curW > akhW)) {
+        throw new Error('Rentang minggu tidak valid: awal melebihi akhir.');
+      }
+      let guard = 0;
+      while ((curB < akhB || (curB === akhB && curW <= akhW)) && guard < 48) {
+        tambah(curB + '-M' + curW);
+        curW++;
+        if (curW > 4) { curW = 1; curB = tambahSatuBulan_(curB); }
+        guard++;
+      }
+      continue;
+    }
+    // Rentang minggu dalam bulan sama: YYYY-MM-M1..M4 atau YYYY-MM-M1-M4
+    m = token.match(/^(\d{4}-(0[1-9]|1[0-2]))-M([1-4])\s*(?:\.\.|-|S\/D|SD)\s*M?([1-4])$/);
+    if (m) {
+      const b = m[1], w1 = Number(m[3]), w2 = Number(m[4]);
+      if (w1 > w2) throw new Error('Rentang minggu tidak valid (M' + w1 + '..M' + w2 + ').');
+      for (let w = w1; w <= w2; w++) tambah(b + '-M' + w);
+      continue;
+    }
+    // Shorthand minggu bulan aktif: M1..M4 atau M1-M3 atau M2
+    m = token.match(/^M([1-4])\s*(?:\.\.|-|S\/D|SD)\s*M?([1-4])$/);
+    if (m) {
+      const w1 = Number(m[1]), w2 = Number(m[2]);
+      if (w1 > w2) throw new Error('Rentang minggu tidak valid (M' + w1 + '..M' + w2 + ').');
+      for (let w = w1; w <= w2; w++) tambah(blnAktif + '-M' + w);
+      continue;
+    }
+    m = token.match(/^M([1-5])$/);
+    if (m) { tambah(blnAktif + '-M' + m[1]); continue; }
+    if (token === 'TAMBAHAN') { tambah(blnAktif + '-TAMBAHAN'); continue; }
+    // Satu bulan penuh: YYYY-MM -> M1..M4
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(token)) {
+      ekspansiBulan(token);
+      continue;
+    }
+    // Periode standar tunggal: YYYY-MM-M# atau YYYY-MM-TAMBAHAN
+    tambah(token);
+  }
+  if (!hasil.length) throw new Error('Periode pembayaran tidak valid.');
+  if (hasil.length > 48) throw new Error('Maksimal 48 periode (12 bulan) dalam satu kali pencatatan.');
+  return { auto: false, daftar: hasil };
+}
+
 function daftarIuran(token, opsi) {
   return respon_(() => halamanIuran_(cekSesi_(token, null), opsi));
 }
@@ -43,7 +143,7 @@ function halamanIuran_(sesi, opsi) {
     saring: saring,
     teksCari: (b, h) => {
       const s = petaSiswa[String(b[h.indexOf('ID_Siswa')])] || {};
-      return [s.NamaSiswa || '', s.NIS || '', s.Kelas || '', petaUser[b[h.indexOf('DicatatOleh')]] || ''].join(' ');
+      return [s.NamaSiswa || '', s.NIS || '', s.Kelas || '', namaPencatatDariId_(b[h.indexOf('DicatatOleh')], petaUser)].join(' ');
     }
   });
   const iSis = pk.kolom.indexOf('ID_Siswa'), iCat = pk.kolom.indexOf('DicatatOleh');
@@ -54,7 +154,7 @@ function halamanIuran_(sesi, opsi) {
     if (iTgl >= 0) salin[iTgl] = normTanggal_(salin[iTgl]);
     if (iPer >= 0) salin[iPer] = normPeriode_(salin[iPer]);
     const s = petaSiswa[String(salin[iSis])] || {};
-    return salin.concat([s.NamaSiswa || '-', s.NIS || '-', s.Kelas || '-', petaUser[salin[iCat]] || '-']);
+    return salin.concat([s.NamaSiswa || '-', s.NIS || '-', s.Kelas || '-', namaPencatatDariId_(salin[iCat], petaUser)]);
   });
   return pk;
 }
@@ -127,6 +227,186 @@ function simpanIuran(token, input) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin', 'Bendahara']);
     return simpanIuranInternal_(sesi, input);
+  });
+}
+
+function simpanIuranMultiPeriode_(sesi, input, opsiTambahan) {
+  const tgl = tanggalSah_(input && input.Tanggal, 'Tanggal', false);
+  const idSiswa = teksWajib_(input && input.ID_Siswa, 'Siswa', 30);
+  const nominalTotal = angka_(input && input.Nominal, 'Nominal', 1, 1e9, true);
+  const ket = teksOpsional_(input && input.Keterangan, 'Keterangan', 500);
+  const peng = bacaPengaturan_();
+  const urai = uraiDaftarPeriode_(input && input.Periode, peng);
+
+  // Jika hanya 1 periode eksplisit, pakai jalur standar agar 100% identik
+  if (!urai.auto && urai.daftar.length === 1) {
+    const satu = simpanIuranInternal_(sesi, {
+      Tanggal: tgl, ID_Siswa: idSiswa, Periode: urai.daftar[0], Nominal: nominalTotal, Keterangan: ket
+    });
+    const tSetelah = hitungTunggakanMultiBulan_(peng, null, null, null);
+    const sT = tSetelah.daftar.find(x => String(x.ID) === String(idSiswa)) || null;
+    return {
+      ID_Siswa: idSiswa,
+      NamaSiswa: satu.NamaSiswa,
+      NIS: satu.NIS,
+      Kelas: satu.Kelas,
+      Tanggal: tgl,
+      TotalNominal: nominalTotal,
+      JumlahPeriode: 1,
+      NamaPencatat: sesi.nama,
+      Rincian: [{
+        ID: satu.ID, NoKuitansi: satu.NoKuitansi, Periode: satu.Periode,
+        Nominal: satu.Nominal, StatusBayar: satu.StatusBayar, ID_Transaksi: satu.ID_Transaksi
+      }],
+      SisaTunggakanSetelah: sT ? sT.Kurang : 0,
+      LabelTunggakanSetelah: sT ? sT.LabelMingguBelum : 'Lunas semua'
+    };
+  }
+
+  return denganKunci_(() => {
+    const siswa = bacaTabel_(SHEETS.SISWA, false).find(s => String(s.ID) === idSiswa);
+    if (!siswa) throw new Error('Data siswa tidak ditemukan.');
+    if (String(siswa.Status || 'Aktif') !== 'Aktif') throw new Error('Siswa berstatus Nonaktif tidak dapat dicatat iurannya.');
+    const katIuran = cariKategoriIuran_();
+    const semuaIuran = bacaTabel_(SHEETS.IURAN, false);
+    const bayarLama = {};
+    semuaIuran.forEach(x => {
+      if (String(x.ID_Siswa) !== idSiswa) return;
+      const p = normPeriode_(x.Periode);
+      bayarLama[p] = (bayarLama[p] || 0) + (Number(x.Nominal) || 0);
+    });
+
+    const alokasi = [];
+    let sisa = nominalTotal;
+
+    if (urai.auto) {
+      const bulanDipantau = daftarBulanDipantau_(peng, semuaIuran, null);
+      const kandidat = [];
+      bulanDipantau.forEach(b => {
+        for (let w = 1; w <= 4; w++) kandidat.push(b + '-M' + w);
+      });
+      // Tambahkan hingga 12 bulan ke depan bila nominal melebihi tunggakan berjalan
+      let blnLanjut = bulanDipantau[bulanDipantau.length - 1] || peng.bulanAktif;
+      for (let m = 0; m < 12; m++) {
+        blnLanjut = tambahSatuBulan_(blnLanjut);
+        for (let w = 1; w <= 4; w++) kandidat.push(blnLanjut + '-M' + w);
+      }
+      for (let i = 0; i < kandidat.length && sisa > 0; i++) {
+        const per = kandidat[i];
+        const wajib = kewajibanUntukPeriode_(per, peng);
+        const kurang = Math.max(0, wajib - (bayarLama[per] || 0));
+        if (kurang <= 0) continue;
+        const potong = Math.min(sisa, kurang);
+        alokasi.push({ periode: per, nominal: potong });
+        bayarLama[per] = (bayarLama[per] || 0) + potong;
+        sisa -= potong;
+        if (alokasi.length >= 48) break;
+      }
+      if (sisa > 0) {
+        if (alokasi.length) alokasi[alokasi.length - 1].nominal += sisa;
+        else alokasi.push({ periode: peng.periodeAktif, nominal: sisa });
+        sisa = 0;
+      }
+    } else {
+      const daftar = urai.daftar;
+      for (let i = 0; i < daftar.length && sisa > 0; i++) {
+        const per = daftar[i];
+        const wajib = kewajibanUntukPeriode_(per, peng);
+        const kurang = Math.max(0, wajib - (bayarLama[per] || 0));
+        if (kurang > 0) {
+          const potong = Math.min(sisa, kurang);
+          alokasi.push({ periode: per, nominal: potong });
+          bayarLama[per] = (bayarLama[per] || 0) + potong;
+          sisa -= potong;
+        }
+      }
+      if (sisa > 0) {
+        if (alokasi.length) {
+          alokasi[alokasi.length - 1].nominal += sisa;
+        } else {
+          // Semua periode yang dipilih sudah lunas sebelumnya -> catat pada periode terakhir yang dipilih
+          alokasi.push({ periode: daftar[daftar.length - 1], nominal: sisa });
+        }
+        sisa = 0;
+      }
+    }
+
+    const rincian = [];
+    for (let i = 0; i < alokasi.length; i++) {
+      const item = alokasi[i];
+      const periode = item.periode;
+      const nom = item.nominal;
+      const blnKode = periode.replace(/[^0-9A-Z]/g, '').slice(0, 8);
+      const noKuitansi = nomorUrutDokumen_('NO_KWT', 'KWT-' + blnKode);
+      const kodeTrx = nomorUrutDokumen_('NO_TRX', 'TRX-' + tgl.replace(/-/g, '').slice(0, 6));
+      const iuran = tambahBaris_(SHEETS.IURAN, {
+        NoKuitansi: noKuitansi,
+        Tanggal: tgl,
+        ID_Siswa: idSiswa,
+        Periode: periode,
+        Nominal: nom,
+        StatusBayar: 'Cicil',
+        Keterangan: ket,
+        ID_Transaksi: '',
+        DicatatOleh: sesi.id
+      });
+      const labelJenis = /-TAMBAHAN$/i.test(periode) ? 'Iuran tambahan ' : 'Kas mingguan ';
+      const ketTrx = labelJenis + siswa.NamaSiswa + ' (' + periode + ')' + (ket ? ' - ' + ket : '');
+      const trx = tambahBaris_(SHEETS.TRANSAKSI, {
+        KodeTransaksi: kodeTrx,
+        Tanggal: tgl,
+        Jenis: 'Pemasukan',
+        ID_Kategori: katIuran.ID,
+        Nominal: nom,
+        SaldoSetelah: 0,
+        Keterangan: ketTrx,
+        BuktiNota: '',
+        ReferensiID: iuran.ID,
+        DicatatOleh: sesi.id
+      });
+      ubahBaris_(SHEETS.IURAN, iuran.ID, { ID_Transaksi: trx.ID });
+      const statusBaru = hitungUlangStatusIuran_(idSiswa, periode);
+      rincian.push({
+        ID: iuran.ID,
+        NoKuitansi: noKuitansi,
+        Periode: periode,
+        Nominal: nom,
+        StatusBayar: statusBaru,
+        ID_Transaksi: trx.ID
+      });
+    }
+
+    hitungUlangSaldo_();
+    const labelRingkas = rincian.map(r => r.Periode).join(', ');
+    catatAudit_(sesi, 'TAMBAH', SHEETS.IURAN.nama, rincian[0].ID,
+      'Catat iuran multi-periode ' + siswa.NamaSiswa + ' (' + rincian.length + ' periode: ' + labelRingkas + ') total Rp ' + nominalTotal);
+
+    const tSetelah = hitungTunggakanMultiBulan_(peng, null, null, null);
+    const sT = tSetelah.daftar.find(x => String(x.ID) === String(idSiswa)) || null;
+    const hasil = {
+      ID_Siswa: idSiswa,
+      NamaSiswa: siswa.NamaSiswa,
+      NIS: siswa.NIS,
+      Kelas: siswa.Kelas,
+      Tanggal: tgl,
+      TotalNominal: nominalTotal,
+      JumlahPeriode: rincian.length,
+      NamaPencatat: sesi.nama,
+      Rincian: rincian,
+      SisaTunggakanSetelah: sT ? sT.Kurang : 0,
+      LabelTunggakanSetelah: sT ? sT.LabelMingguBelum : 'Lunas semua'
+    };
+    if (!(opsiTambahan && opsiTambahan.tanpaNotif) && typeof notifTgBayarMulti_ === 'function') {
+      notifTgBayarMulti_(siswa, hasil);
+    }
+    return hasil;
+  });
+}
+
+function simpanIuranMulti(token, input) {
+  return respon_(() => {
+    const sesi = cekSesi_(token, ['Admin', 'Bendahara']);
+    return simpanIuranMultiPeriode_(sesi, input);
   });
 }
 
@@ -219,7 +499,7 @@ function detailKuitansi(token, idIuran) {
       NIS: siswa ? siswa.NIS : '-',
       Kelas: siswa ? siswa.Kelas : '-',
       NoHP: siswa ? (siswa.NoHP || '') : '',
-      NamaPencatat: petaUser[iuran.DicatatOleh] || '-',
+      NamaPencatat: namaPencatatDariId_(iuran.DicatatOleh, petaUser),
       DicetakPada: teksTanggal_(new Date())
     };
   });
@@ -247,14 +527,14 @@ function halamanTransaksi_(sesi, opsi) {
     q: opsi.q, mulai: opsi.mulai, jumlah: opsi.jumlah || 25,
     kolom: ['ID', 'KodeTransaksi', 'Tanggal', 'Jenis', 'ID_Kategori', 'Nominal', 'SaldoSetelah', 'Keterangan', 'BuktiNota', 'ReferensiID', 'DicatatOleh'],
     saring: saring,
-    teksCari: (b, h) => [petaKat[b[h.indexOf('ID_Kategori')]] || '', petaUser[b[h.indexOf('DicatatOleh')]] || ''].join(' ')
+    teksCari: (b, h) => [petaKat[b[h.indexOf('ID_Kategori')]] || '', namaPencatatDariId_(b[h.indexOf('DicatatOleh')], petaUser)].join(' ')
   });
   const iKat = pk.kolom.indexOf('ID_Kategori'), iCat = pk.kolom.indexOf('DicatatOleh'), iTgl = pk.kolom.indexOf('Tanggal');
   pk.kolom.push('NamaKategori', 'NamaPencatat');
   pk.baris = pk.baris.map(r => {
     const salin = r.slice();
     if (iTgl >= 0) salin[iTgl] = normTanggal_(salin[iTgl]);
-    return salin.concat([petaKat[salin[iKat]] || '-', petaUser[salin[iCat]] || '-']);
+    return salin.concat([petaKat[salin[iKat]] || '-', namaPencatatDariId_(salin[iCat], petaUser)]);
   });
   return pk;
 }
@@ -476,6 +756,144 @@ function hitungTunggakanBulan_(bulan, pengaturan, siswaAktif, semuaIuran) {
   return hitungTunggakanMultiBulan_(pengaturan, siswaAktif, semuaIuran, bulan);
 }
 
+function cekTunggakanLengkap_(sesi, opsi) {
+  opsi = opsi || {};
+  const peng = bacaPengaturan_();
+  const mode = pilihanSah_(opsi.mode || 'seluruh', 'Mode Cek Tunggakan', ['seluruh', 'bulanan', 'mingguan']);
+  let siswa = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+  if (sesi && sesi.role === 'Siswa') {
+    siswa = siswa.filter(s => String(s.ID_Pengguna) === sesi.id);
+  }
+  const semuaIuran = bacaTabel_(SHEETS.IURAN, true);
+  const q = String(opsi.q || '').trim().toLowerCase();
+  const statusFilter = String(opsi.status || 'belum').trim().toLowerCase();
+
+  let daftarSemua = [];
+  let labelPeriode = '';
+  let bulanList = [];
+  let wajibPerUnit = peng.kewajibanIuran;
+  let ringkasanBulanan = [];
+
+  if (mode === 'mingguan') {
+    let perMinggu = String(opsi.periode || '').trim().toUpperCase();
+    if (!perMinggu) {
+      const bln = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(opsi.bulan || '').trim())
+        ? String(opsi.bulan).trim() : peng.bulanAktif;
+      const mg = /^M[1-5]$/i.test(String(opsi.minggu || '').trim())
+        ? String(opsi.minggu).trim().toUpperCase() : peng.periodeAktif.slice(-2);
+      perMinggu = bln + '-' + mg;
+    }
+    perMinggu = periodeSah_(perMinggu, 'Periode Mingguan');
+    wajibPerUnit = kewajibanUntukPeriode_(perMinggu, peng);
+    const bln = perMinggu.slice(0, 7);
+    bulanList = [bln];
+    const mTag = perMinggu.match(/-M([1-5])$/);
+    labelPeriode = namaBulanSingkat_(bln) + (mTag ? (' · Minggu ' + mTag[1]) : ' · Iuran Tambahan');
+    const peta = {};
+    semuaIuran.forEach(x => {
+      if (normPeriode_(x.Periode) !== perMinggu) return;
+      const id = String(x.ID_Siswa);
+      peta[id] = (peta[id] || 0) + (Number(x.Nominal) || 0);
+    });
+    daftarSemua = siswa.map(s => {
+      const dibayar = peta[String(s.ID)] || 0;
+      const kurang = Math.max(0, wajibPerUnit - dibayar);
+      const lunas = kurang === 0;
+      const status = lunas ? 'Lunas' : (dibayar > 0 ? 'Cicil' : 'Belum Bayar');
+      return {
+        ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+        PeriodeBelum: lunas ? [] : [perMinggu],
+        LabelPeriodeBelum: lunas ? 'Lunas' : labelPeriode,
+        JumlahTunggakan: lunas ? 0 : 1,
+        Dibayar: dibayar, Target: wajibPerUnit, TotalNominal: kurang, Kurang: kurang,
+        RincianBulan: lunas ? [] : [{ bulan: bln, labelBulan: namaBulanSingkat_(bln), mingguBelum: mTag ? [Number(mTag[1])] : [], labelMinggu: mTag ? ('Minggu ' + mTag[1]) : 'Tambahan', dibayar: dibayar, kurang: kurang }],
+        Status: status
+      };
+    });
+    ringkasanBulanan = [{
+      bulan: bln, labelBulan: labelPeriode,
+      jmlBelum: daftarSemua.filter(x => x.TotalNominal > 0).length,
+      totalTunggakan: daftarSemua.reduce((a, x) => a + x.TotalNominal, 0)
+    }];
+  } else {
+    const filterBln = mode === 'bulanan'
+      ? (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(opsi.bulan || '').trim()) ? String(opsi.bulan).trim() : peng.bulanAktif)
+      : null;
+    const tb = hitungTunggakanMultiBulan_(peng, siswa, semuaIuran, filterBln);
+    bulanList = tb.bulanList;
+    labelPeriode = tb.labelRentang + ' (Minggu 1–4)';
+    wajibPerUnit = tb.kewajibanPerMinggu;
+
+    const petaBelum = {};
+    tb.daftar.forEach(x => { petaBelum[String(x.ID)] = x; });
+    const rekapBlnMap = {};
+    bulanList.forEach(b => {
+      rekapBlnMap[b] = { bulan: b, labelBulan: namaBulanSingkat_(b), jmlBelum: 0, totalTunggakan: 0 };
+    });
+
+    daftarSemua = siswa.map(s => {
+      const t = petaBelum[String(s.ID)] || null;
+      if (!t) {
+        return {
+          ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+          PeriodeBelum: [], LabelPeriodeBelum: 'Lunas penuh',
+          JumlahTunggakan: 0, Dibayar: tb.targetTotalPerSiswa, Target: tb.targetTotalPerSiswa,
+          TotalNominal: 0, Kurang: 0, RincianBulan: [], Status: 'Lunas'
+        };
+      }
+      const perBelum = [];
+      (t.RincianBulan || []).forEach(rb => {
+        if (rekapBlnMap[rb.bulan]) {
+          rekapBlnMap[rb.bulan].jmlBelum++;
+          rekapBlnMap[rb.bulan].totalTunggakan += rb.kurang;
+        }
+        (rb.mingguBelum || []).forEach(mg => perBelum.push(rb.bulan + '-M' + mg));
+      });
+      return {
+        ID: s.ID, NIS: s.NIS, NamaSiswa: s.NamaSiswa, Kelas: s.Kelas,
+        PeriodeBelum: perBelum,
+        LabelPeriodeBelum: t.LabelMingguBelum,
+        JumlahTunggakan: perBelum.length,
+        Dibayar: t.Dibayar, Target: t.Target,
+        TotalNominal: t.Kurang, Kurang: t.Kurang,
+        RincianBulan: t.RincianBulan || [],
+        Status: t.Status
+      };
+    });
+    ringkasanBulanan = bulanList.map(b => rekapBlnMap[b]);
+  }
+
+  daftarSemua.sort((a, b) => (b.TotalNominal - a.TotalNominal) || String(a.NamaSiswa).localeCompare(String(b.NamaSiswa)));
+
+  const semuaLunas = daftarSemua.filter(x => x.TotalNominal === 0);
+  const semuaBelum = daftarSemua.filter(x => x.TotalNominal > 0);
+  const cocokCari = x => !q || String(x.NamaSiswa).toLowerCase().indexOf(q) !== -1 ||
+    String(x.NIS).toLowerCase().indexOf(q) !== -1 || String(x.Kelas).toLowerCase().indexOf(q) !== -1;
+
+  let daftarHasil = statusFilter === 'lunas' ? semuaLunas : (statusFilter === 'semua' ? daftarSemua : semuaBelum);
+  daftarHasil = daftarHasil.filter(cocokCari);
+
+  return {
+    mode: mode,
+    labelPeriode: labelPeriode,
+    bulanList: bulanList,
+    kewajibanPerMinggu: wajibPerUnit,
+    totalSiswa: daftarSemua.length,
+    jmlLunas: semuaLunas.length,
+    jmlBelumLunas: semuaBelum.length,
+    totalMingguBelum: semuaBelum.reduce((a, x) => a + x.JumlahTunggakan, 0),
+    totalTunggakanSemua: semuaBelum.reduce((a, x) => a + x.TotalNominal, 0),
+    ringkasanBulanan: ringkasanBulanan,
+    daftar: daftarHasil,
+    daftarLunas: semuaLunas.filter(cocokCari),
+    daftarBelumLunas: semuaBelum.filter(cocokCari)
+  };
+}
+
+function cekTunggakanLengkap(token, opsi) {
+  return respon_(() => cekTunggakanLengkap_(cekSesi_(token, null), opsi));
+}
+
 // ===== BLOK: DASHBOARD_DAN_LAPORAN =====
 function ringkasanDashboard(token) {
   return respon_(() => hitungRingkasanDashboard_(cekSesi_(token, null)));
@@ -661,7 +1079,7 @@ function laporanKas(token, opsi) {
         cocok.push({
           ID: t.ID, KodeTransaksi: t.KodeTransaksi, Tanggal: tgl, Jenis: t.Jenis,
           NamaKategori: namaKat, Nominal: nom, SaldoSetelah: Number(t.SaldoSetelah) || 0,
-          Keterangan: t.Keterangan, NamaPencatat: petaUser[t.DicatatOleh] || '-',
+          Keterangan: t.Keterangan, NamaPencatat: namaPencatatDariId_(t.DicatatOleh, petaUser),
           Dibuat: String(t.Dibuat || '')
         });
       }
@@ -672,6 +1090,14 @@ function laporanKas(token, opsi) {
       const kb = b.Tanggal + '|' + b.Dibuat + '|' + b.ID;
       return ka < kb ? -1 : (ka > kb ? 1 : 0);
     });
+
+    const bulanTarget = mode === 'bulanan' ? kunciPeriode : (mode === 'harian' ? kunciPeriode.slice(0, 7) : pengaturan.bulanAktif);
+    const mingguTarget = mode === 'harian' ? periodeMingguDariTanggal_(kunciPeriode) : pengaturan.periodeAktif;
+    const sesiLap = { id: 'LAP', role: 'Guru' };
+    const tMinggu = cekTunggakanLengkap_(sesiLap, { mode: 'mingguan', periode: mingguTarget, status: 'semua' });
+    const tBulan = cekTunggakanLengkap_(sesiLap, { mode: 'bulanan', bulan: bulanTarget, status: 'semua' });
+    const tSemua = cekTunggakanLengkap_(sesiLap, { mode: 'seluruh', status: 'semua' });
+    const acuanSiswa = mode === 'bulanan' ? tBulan : (mode === 'harian' ? tMinggu : tSemua);
 
     return {
       judulAplikasi: CONFIG_APP.judul,
@@ -686,6 +1112,31 @@ function laporanKas(token, opsi) {
       perKategori: Object.values(perKategori).sort((a, b) => b.Total - a.Total),
       transaksi: cocok.slice(0, 500),
       terpotong: cocok.length > 500,
+      tunggakanMingguan: {
+        periode: mingguTarget,
+        labelPeriode: tMinggu.labelPeriode,
+        jmlLunas: tMinggu.jmlLunas,
+        jmlBelumLunas: tMinggu.jmlBelumLunas,
+        totalTunggakan: tMinggu.totalTunggakanSemua
+      },
+      tunggakanBulanan: {
+        bulan: bulanTarget,
+        labelPeriode: tBulan.labelPeriode,
+        jmlLunas: tBulan.jmlLunas,
+        jmlBelumLunas: tBulan.jmlBelumLunas,
+        totalTunggakan: tBulan.totalTunggakanSemua
+      },
+      tunggakanKeseluruhan: {
+        labelPeriode: tSemua.labelPeriode,
+        jumlahBulan: tSemua.bulanList.length,
+        jmlLunas: tSemua.jmlLunas,
+        jmlBelumLunas: tSemua.jmlBelumLunas,
+        totalTunggakan: tSemua.totalTunggakanSemua
+      },
+      ringkasanBulanan: tSemua.ringkasanBulanan,
+      daftarLunas: acuanSiswa.daftarLunas,
+      daftarBelumLunas: acuanSiswa.daftarBelumLunas,
+      labelAcuanSiswa: acuanSiswa.labelPeriode,
       dicetakPada: teksTanggal_(new Date())
     };
   });

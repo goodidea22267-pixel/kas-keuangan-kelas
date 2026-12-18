@@ -3,7 +3,7 @@
 const KUNCI_TOKEN = 'tkn';
 let token = '';
 try { token = sessionStorage.getItem(KUNCI_TOKEN) || ''; } catch (e) { token = ''; }
-let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
+let pengguna = null, master = {}, ringkasanDashboardTerakhir = null, pengaturanApp = { saldoAwal: 0, kewajibanIuran: 5000, batasSaldoMin: 50000, nominalIuranTambahan: 10000, bulanAktif: '', periodeAktif: '' }, tgApp = { aktif: false, tokenTersimpan: false, webhookSecretTersimpan: false, webhookAktif: false, modeBot: 'polling', relayUrl: '', chatId: '', adminIds: '', notifBayar: true, notifPengeluaran: true, notifKasKurang: true }, hariIniServer = '';
 const sudahDimuat = {};
 const $ = id => document.getElementById(id);
 const teks = v => String(v === null || v === undefined ? '' : v).toLowerCase();
@@ -408,6 +408,39 @@ function unduhCsv(namaFile, barisArr) {
   const blob = new Blob([isi], { type: 'text/csv;charset=utf-8;' });
   const u = URL.createObjectURL(blob);
   const a = el('a', { href: u, download: namaFile });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+
+function escXmlSel(v) {
+  let s = String(v === null || v === undefined ? '' : v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function unduhExcel(namaFile, daftarSheet) {
+  const xmlSheets = (daftarSheet || []).map((sh, idx) => {
+    const namaBersih = String(sh.nama || ('Sheet' + (idx + 1))).replace(/[\\\/\?\*\[\]:]/g, '').slice(0, 31) || ('Sheet' + (idx + 1));
+    const rowsXml = (sh.baris || []).map((baris, rIdx) => {
+      const cells = baris.map(val => {
+        const isNum = typeof val === 'number' && isFinite(val);
+        const tipe = isNum ? 'Number' : 'String';
+        const isi = isNum ? String(val) : escXmlSel(val);
+        const sty = rIdx === 0 ? ' ss:StyleID="hdr"' : '';
+        return '<Cell' + sty + '><Data ss:Type="' + tipe + '">' + isi + '</Data></Cell>';
+      }).join('');
+      return '<Row>' + cells + '</Row>';
+    }).join('');
+    return '<Worksheet ss:Name="' + escXmlSel(namaBersih) + '"><Table>' + rowsXml + '</Table></Worksheet>';
+  }).join('');
+  const xml = '<' + '?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<' + '?mso-application progid="Excel.Sheet"?>\n' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\n' +
+    '<Styles><Style ss:ID="hdr"><Font ss:Bold="1"/><Interior ss:Color="#E6F4F5" ss:Pattern="Solid"/></Style></Styles>\n' +
+    xmlSheets + '\n</Workbook>';
+  const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const u = URL.createObjectURL(blob);
+  const a = el('a', { href: u, download: namaFile.endsWith('.xls') ? namaFile : (namaFile + '.xls') });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(u), 1000);
 }

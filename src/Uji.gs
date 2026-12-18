@@ -297,6 +297,43 @@ function ujiIuranDanTransaksi_(t) {
   if (i1) t.berhasil('Iuran & transaksi kas: Admin hapus iuran cicilan', hapusIuran(t.admin, i1.ID));
   t.cek('Iuran & transaksi kas: saldo kembali persis ke posisi awal setelah hapus', () =>
     hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji);
+
+  // Uji pembayaran multi-periode & cek tunggakan lengkap
+  t.cek('Iuran & transaksi kas: uraiDaftarPeriode_ mendukung AUTO, rentang minggu & multi-bulan', () => {
+    const p = { bulanAktif: '2026-12' };
+    const a = uraiDaftarPeriode_('AUTO', p);
+    const m = uraiDaftarPeriode_('M2..M4', p);
+    const mb = uraiDaftarPeriode_('2026-11..2026-12', p);
+    return a.auto === true && m.daftar.join(',') === '2026-12-M2,2026-12-M3,2026-12-M4' && mb.daftar.length === 8;
+  });
+  const nomMulti = wajib * 2;
+  const rMulti = t.berhasil('Iuran & transaksi kas: bayar 2 minggu sekaligus (simpanIuranMulti)', simpanIuranMulti(t.bendahara, {
+    Tanggal: hari, ID_Siswa: s.ID, Periode: pengaturan.bulanAktif + '-M1..M2', Nominal: nomMulti, Keterangan: 'UJI multi 2 minggu'
+  }));
+  if (rMulti && Array.isArray(rMulti.Rincian)) {
+    rMulti.Rincian.forEach(x => {
+      t.ingat(SHEETS.IURAN, { ID: x.ID });
+      if (x.ID_Transaksi) t.ingat(SHEETS.TRANSAKSI, { ID: x.ID_Transaksi });
+    });
+  }
+  t.cek('Iuran & transaksi kas: simpanIuranMulti mengalokasikan 2 periode Lunas & naikkan saldo otomatis', () =>
+    !!rMulti && rMulti.JumlahPeriode === 2 && rMulti.Rincian.every(x => x.StatusBayar === 'Lunas') &&
+    hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji + nomMulti);
+  const rTunggak = t.berhasil('Iuran & transaksi kas: cekTunggakanLengkap mode bulanan & mingguan', cekTunggakanLengkap(t.admin, {
+    mode: 'bulanan', bulan: pengaturan.bulanAktif, q: nis, status: 'semua'
+  }));
+  t.cek('Iuran & transaksi kas: cekTunggakanLengkap hitung tepat sisa 2 minggu (M3–M4)', () => {
+    const item = rTunggak && rTunggak.daftar && rTunggak.daftar.find(x => String(x.ID) === String(s.ID));
+    return !!item && item.JumlahTunggakan === 2 && item.TotalNominal === wajib * 2;
+  });
+  t.berhasil('Iuran & transaksi kas: cekTunggakanLengkap mode mingguan', cekTunggakanLengkap(t.guru, {
+    mode: 'mingguan', bulan: pengaturan.bulanAktif, minggu: 'M3', status: 'belum'
+  }));
+  if (rMulti && Array.isArray(rMulti.Rincian)) {
+    rMulti.Rincian.forEach(x => hapusIuran(t.admin, x.ID));
+  }
+  t.cek('Iuran & transaksi kas: saldo kembali awal sesudah hapus multi-periode', () =>
+    hitungRingkasanDashboard_({ id: 'UJI', role: 'Admin' }).saldoSaatIni === saldoAwalUji);
 }
 
 function ujiAuditDanLaporan_(t) {
@@ -306,7 +343,9 @@ function ujiAuditDanLaporan_(t) {
   t.berhasil('Audit log & laporan: Admin melihat Audit Log', rLogAdmin);
   t.berhasil('Audit log & laporan: Guru melihat Audit Log', daftarAuditLog(t.guru, { jumlah: 10 }));
   t.ditolak('Audit log & laporan: Siswa melihat Audit Log → ditolak', daftarAuditLog(t.siswa, { jumlah: 10 }), /akses/);
-  t.berhasil('Audit log & laporan: laporan bulanan Guru', laporanKas(t.guru, { mode: 'bulanan', periode: hariIni_().slice(0, 7) }));
+  const rLapBln = t.berhasil('Audit log & laporan: laporan bulanan Guru', laporanKas(t.guru, { mode: 'bulanan', periode: hariIni_().slice(0, 7) }));
+  t.cek('Audit log & laporan: laporan memuat tunggakan mingguan/bulanan & daftar Lunas/Belum Lunas', () =>
+    !!rLapBln && !!rLapBln.tunggakanMingguan && !!rLapBln.tunggakanBulanan && Array.isArray(rLapBln.daftarLunas) && Array.isArray(rLapBln.daftarBelumLunas));
   t.berhasil('Audit log & laporan: laporan harian Admin', laporanKas(t.admin, { mode: 'harian', tanggal: hariIni_() }));
   t.berhasil('Audit log & laporan: laporan tahunan Admin', laporanKas(t.admin, { mode: 'tahunan', tahun: hariIni_().slice(0, 4) }));
   t.ditolak('Audit log & laporan: Siswa membuka laporan lengkap → ditolak', laporanKas(t.siswa, { mode: 'bulanan' }), /akses/);
@@ -344,6 +383,20 @@ function ujiTelegram_(t) {
     const adaWebAppPribadi = JSON.stringify(kbPribadi).indexOf('web_app') !== -1;
     const amanGrup = JSON.stringify(kbGrupPaksa).indexOf('web_app') === -1 && Array.isArray(kbGrup.inline_keyboard);
     return petakanTombolTg_('💰 Saldo Kas') === '/saldo' && petakanTombolTg_('⚠️ Tunggakan M1–M4') === '/belumlunas' && adaWebAppPribadi && amanGrup;
+  });
+  t.cek('Notifikasi Telegram: perintah /pemasukan, /pengeluaran, /laporan, /tunggakan, /id berfungsi', () => {
+    const p1 = formatBalasanTelegram_('12345', '/pemasukan', '');
+    const p2 = formatBalasanTelegram_('12345', '/pengeluaran', '');
+    const p3 = formatBalasanTelegram_('12345', '/laporan', '');
+    const p4 = formatBalasanTelegram_('12345', '/tunggakan', '');
+    const p5 = formatBalasanTelegram_('12345', '/id', '', { id: 999888777 });
+    return p1.indexOf('Pemasukan') !== -1 && p2.indexOf('Pengeluaran') !== -1 &&
+      p3.indexOf('Laporan Keuangan') !== -1 && p4.indexOf('Tunggakan') !== -1 && p5.indexOf('999888777') !== -1;
+  });
+  t.cek('Notifikasi Telegram: non-Admin & bot ditolak saat mencoba /bayar, /masuk, /keluar, /input', () => {
+    const rUser = prosesPerintahAdminTg_('/bayar', 'Test | 5000', { id: 10000001, is_bot: false, first_name: 'Siswa' }, '12345', false);
+    const rBot = prosesPerintahAdminTg_('/keluar', '5000 | 1 | Test', { id: 10000002, is_bot: true, username: 'GroupAnonymousBot' }, '12345', true);
+    return !!rUser && rUser.teks.indexOf('⛔') !== -1 && !!rBot && rBot.teks.indexOf('⛔') !== -1;
   });
   if (t.siswa) {
     t.ditolak('Notifikasi Telegram: Siswa kirim info tunggakan → ditolak', kirimInfoTunggakanTelegram(t.siswa), /akses/);

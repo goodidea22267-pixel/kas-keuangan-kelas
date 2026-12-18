@@ -281,6 +281,7 @@
 
         <div class="tab-grup">
           <button type="button" id="tab-iuran-riwayat" class="tab-item aktif">Riwayat Pembayaran</button>
+          <button type="button" id="tab-iuran-tunggakan" class="tab-item">Cek Tunggakan</button>
           <button type="button" id="tab-iuran-rekap" class="tab-item">Rekap per Siswa</button>
         </div>
 
@@ -325,6 +326,36 @@
             </table>
           </div>
           <div id="pager-iuran" class="pager"></div>
+        </div>
+
+        <div id="panel-iuran-tunggakan" class="kartu disembunyikan">
+          <div id="chip-tunggakan-mode" class="chip-filter-bar" role="group" aria-label="Mode cek tunggakan">
+            <button type="button" class="chip-filter aktif" data-mode-tunggakan="seluruh">Seluruh Periode</button>
+            <button type="button" class="chip-filter" data-mode-tunggakan="bulanan">Per Bulan</button>
+            <button type="button" class="chip-filter" data-mode-tunggakan="mingguan">Per Minggu</button>
+          </div>
+          <div id="chip-tunggakan-status" class="chip-filter-bar" role="group" aria-label="Filter status tunggakan">
+            <button type="button" class="chip-filter aktif" data-status-tunggakan="belum">Belum Lunas</button>
+            <button type="button" class="chip-filter" data-status-tunggakan="lunas">Sudah Lunas</button>
+            <button type="button" class="chip-filter" data-status-tunggakan="semua">Semua Siswa</button>
+          </div>
+          <div class="bilah-filter">
+            <input id="cari-tunggakan" class="input" type="search" placeholder="Cari nama siswa, NIS, atau kelas…">
+            <input id="tunggakan-bulan" class="input disembunyikan" type="month" aria-label="Pilih bulan tunggakan">
+            <select id="tunggakan-minggu" class="input disembunyikan" aria-label="Pilih minggu tunggakan">
+              <option value="M1">Minggu 1</option>
+              <option value="M2">Minggu 2</option>
+              <option value="M3">Minggu 3</option>
+              <option value="M4">Minggu 4</option>
+              <option value="M5">Minggu 5</option>
+            </select>
+            <button type="button" id="btn-muat-tunggakan" class="tombol">Tampilkan</button>
+            <button type="button" id="btn-excel-tunggakan" class="tombol">Unduh Excel (.xls)</button>
+            <button type="button" id="btn-tg-tunggakan" class="tombol tombol-utama" data-roles="Admin,Bendahara">Kirim ke Telegram</button>
+          </div>
+          <div id="tunggakan-ringkasan" class="ringkas-baris" data-kosongkan></div>
+          <div id="tunggakan-per-bulan" class="chip-filter-bar" data-kosongkan></div>
+          <div id="grid-tunggakan-siswa" class="grid-kartu-siswa" data-kosongkan></div>
         </div>
 
         <div id="panel-iuran-rekap" class="kartu disembunyikan">
@@ -418,6 +449,7 @@
           <div class="baris-aksi">
             <button type="button" id="btn-detail-laporan" class="tombol">Lihat Ringkasan Detail</button>
             <button type="button" id="btn-cetak-laporan" class="tombol tombol-utama">Cetak / Simpan PDF</button>
+            <button type="button" id="btn-excel-laporan" class="tombol">Ekspor Excel (.xls)</button>
             <button type="button" id="btn-csv-laporan" class="tombol">Ekspor CSV</button>
           </div>
         </div>
@@ -440,6 +472,21 @@
             <button type="button" id="btn-tampil-laporan" class="tombol">Tampilkan</button>
           </div>
           <div id="lap-ringkasan" class="strip-angka" data-kosongkan></div>
+        </div>
+
+        <div class="kartu">
+          <div class="kepala-kartu">
+            <div>
+              <h3>Rekap Tunggakan & Status Pembayaran Siswa</h3>
+              <p id="lap-sub-siswa" class="redup kecil">Daftar siswa lunas, belum lunas, dan total tunggakan mingguan/bulanan</p>
+            </div>
+          </div>
+          <div id="lap-ringkasan-tunggakan" class="strip-angka" data-kosongkan></div>
+          <div id="chip-lap-siswa" class="chip-filter-bar" role="group" aria-label="Filter status siswa di laporan">
+            <button type="button" class="chip-filter aktif" data-lap-siswa="belum">Belum Lunas</button>
+            <button type="button" class="chip-filter" data-lap-siswa="lunas">Sudah Lunas</button>
+          </div>
+          <div id="grid-lap-siswa" class="grid-kartu-siswa" data-kosongkan></div>
         </div>
 
         <div class="kartu">
@@ -717,6 +764,11 @@
                       <input id="tg-chat-id" name="chatId" class="input" type="text" maxlength="300" placeholder="Contoh: -1001234567890">
                     </div>
                     <div class="medan">
+                      <label for="tg-admin-ids">User ID Admin Telegram (Input Transaksi via Bot)</label>
+                      <input id="tg-admin-ids" name="adminIds" class="input" type="text" maxlength="300" placeholder="Contoh: 123456789 (pisah koma jika banyak)">
+                      <div class="petunjuk">Kirim <code>/id</code> ke bot untuk melihat User ID Telegram Anda. Hanya ID ini yang bisa mencatat bayar/pemasukan/pengeluaran lewat Telegram.</div>
+                    </div>
+                    <div class="medan">
                       <label for="tg-relay-url">URL Cloudflare Worker (1–3 dtk)</label>
                       <input id="tg-relay-url" name="relayUrl" class="input" type="url" maxlength="250" placeholder="https://kas-telegram-bridge.xxx.workers.dev">
                     </div>
@@ -741,7 +793,7 @@
                   </div>
                 </form>
                 <div class="garis-pisah">
-                  <p class="kecil redup"><strong>Perintah Bot:</strong> <code>/menu</code> · <code>/saldo</code> · <code>/riwayat</code> · <code>/rekap</code> · <code>/belumlunas</code> · <code>/cek Nama</code> · <code>/keyboard</code></p>
+                  <p class="kecil redup"><strong>Perintah Bot:</strong> <code>/menu</code> · <code>/saldo</code> · <code>/tunggakan</code> · <code>/cek Nama</code> · <code>/pemasukan</code> · <code>/pengeluaran</code> · <code>/riwayat</code> · <code>/laporan</code> · <strong>Admin:</strong> <code>/input</code> · <code>/bayar</code> · <code>/masuk</code> · <code>/keluar</code></p>
                   <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
                     <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = Chat ID utama)">
                     <button type="button" id="btn-tes-tg" class="tombol">Kirim Tes</button>

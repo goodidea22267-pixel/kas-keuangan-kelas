@@ -7,6 +7,11 @@ function normChatIdTg_(id) {
   return /^-?\d{5,20}$/.test(s) ? s : '';
 }
 
+function normUserIdTg_(id) {
+  const s = String(id === null || id === undefined ? '' : id).trim();
+  return /^\d{5,20}$/.test(s) ? s : '';
+}
+
 function bacaPengaturanTelegram_() {
   const props = PropertiesService.getScriptProperties();
   const token = String(props.getProperty('TG_BOT_TOKEN') || '').trim();
@@ -20,10 +25,38 @@ function bacaPengaturanTelegram_() {
     modeBot: relayUrl ? 'webhook' : 'polling',
     relayUrl: relayUrl,
     chatId: String(props.getProperty('TG_CHAT_ID') || ''),
+    adminIds: String(props.getProperty('TG_ADMIN_IDS') || ''),
     notifBayar: props.getProperty('TG_NOTIF_BAYAR') !== 'Tidak',
     notifPengeluaran: props.getProperty('TG_NOTIF_PENGELUARAN') !== 'Tidak',
     notifKasKurang: props.getProperty('TG_NOTIF_KAS_KURANG') !== 'Tidak'
   };
+}
+
+function daftarAdminTg_() {
+  return String(PropertiesService.getScriptProperties().getProperty('TG_ADMIN_IDS') || '')
+    .split(',').map(normUserIdTg_).filter(Boolean);
+}
+
+function cekAdminTelegram_(from) {
+  if (!from || from.is_bot || from.id === undefined || from.id === null) {
+    return { ok: false, pesan: '⛔ Akses ditolak. Input transaksi hanya dapat dilakukan oleh akun Admin Telegram yang terdaftar (bukan bot/anonim).' };
+  }
+  const uid = normUserIdTg_(from.id);
+  const daftar = daftarAdminTg_();
+  if (!daftar.length) {
+    return {
+      ok: false,
+      pesan: '⛔ <b>Admin Telegram belum diatur.</b>\nKirim <code>/id</code> untuk melihat User ID Telegram Anda, lalu masukkan ke <b>Pengaturan Kas Kelas → Bot Telegram → User ID Admin Telegram</b>.'
+    };
+  }
+  if (!uid || daftar.indexOf(uid) === -1) {
+    return {
+      ok: false,
+      pesan: '⛔ <b>Akses ditolak.</b> Hanya Admin yang terdaftar yang boleh mencatat pembayaran, pemasukan, atau pengeluaran lewat Telegram.\nUser ID Anda: <code>' + escHtmlTg_(uid || String(from.id)) + '</code>'
+    };
+  }
+  const nama = [from.first_name || '', from.last_name || ''].join(' ').trim() || (from.username ? '@' + from.username : 'Admin ' + uid);
+  return { ok: true, id: uid, nama: nama.slice(0, 40) };
 }
 
 function formatRupiahServer_(n) {
@@ -110,6 +143,33 @@ function notifTgBayarSiswa_(siswa, iuran, wajib, totalPeriode) {
   } catch (e) { /* tidak memblokir transaksi */ }
 }
 
+function notifTgBayarMulti_(siswa, hasil) {
+  try {
+    if (SEDANG_UJI_) return;
+    const cfg = bacaPengaturanTelegram_();
+    if (!cfg.aktif || !cfg.tokenTersimpan || !cfg.notifBayar || !cfg.chatId) return;
+    const rincian = (hasil.Rincian || []).slice(0, 12).map(r =>
+      '• ' + escHtmlTg_(labelPeriodeServer_(r.Periode)) + ': <b>' + escHtmlTg_(formatRupiahServer_(r.Nominal)) + '</b> (' + escHtmlTg_(r.StatusBayar) + ')'
+    );
+    if ((hasil.Rincian || []).length > 12) {
+      rincian.push('... +' + (hasil.Rincian.length - 12) + ' periode lainnya');
+    }
+    const baris = [
+      '<b>' + escHtmlTg_(CONFIG_APP.judul) + ' — Bukti Pembayaran (' + (hasil.JumlahPeriode || 1) + ' Periode)</b>',
+      'Siswa: <b>' + escHtmlTg_(siswa.NamaSiswa) + '</b> (' + escHtmlTg_(siswa.Kelas) + ')',
+      'Tanggal: ' + escHtmlTg_(hasil.Tanggal),
+      'Total Bayar: <b>' + escHtmlTg_(formatRupiahServer_(hasil.TotalNominal)) + '</b>',
+      'Dicatat oleh: ' + escHtmlTg_(hasil.NamaPencatat || '-'),
+      '',
+      '<b>Alokasi Periode:</b>'
+    ].concat(rincian);
+    baris.push('', hasil.SisaTunggakanSetelah > 0
+      ? ('Sisa tunggakan: <b>' + escHtmlTg_(formatRupiahServer_(hasil.SisaTunggakanSetelah)) + '</b> (' + escHtmlTg_(hasil.LabelTunggakanSetelah) + ')')
+      : 'Status tunggakan: <b>Lunas penuh</b>');
+    kirimTelegram_(cfg.chatId, baris.join('\n'));
+  } catch (e) { /* tidak memblokir transaksi */ }
+}
+
 function notifTgPengeluaran_(trx, namaKat, namaPencatat, saldoAkhir) {
   try {
     if (SEDANG_UJI_) return;
@@ -163,6 +223,12 @@ function simpanPengaturanTelegram(token, input) {
       const tidakSah = daftar.find(x => !normChatIdTg_(x));
       if (tidakSah) throw new Error('Chat ID "' + tidakSah + '" tidak valid (harus angka, contoh 123456789 atau -1001234567890 untuk grup).');
     }
+    const adminRaw = teksOpsional_(input && input.adminIds, 'User ID Admin Telegram', 300);
+    if (adminRaw) {
+      const daftarA = adminRaw.split(',').map(s => s.trim()).filter(Boolean);
+      const salahA = daftarA.find(x => !normUserIdTg_(x));
+      if (salahA) throw new Error('User ID Admin "' + salahA + '" tidak valid (harus angka positif User ID dari /id, contoh 123456789).');
+    }
     const tokenBaru = teksOpsional_(input && input.botToken, 'Token Bot Telegram', 200);
     if (tokenBaru && !/^\d{5,15}:[A-Za-z0-9_-]{20,80}$/.test(tokenBaru)) {
       throw new Error('Format Token Bot Telegram tidak valid (contoh format dari @BotFather: 123456789:ABCdef...).');
@@ -182,6 +248,7 @@ function simpanPengaturanTelegram(token, input) {
     const props = PropertiesService.getScriptProperties();
     props.setProperty('TG_AKTIF', aktif);
     props.setProperty('TG_CHAT_ID', chatRaw);
+    props.setProperty('TG_ADMIN_IDS', adminRaw);
     props.setProperty('TG_RELAY_URL', relayUrl);
     props.setProperty('TG_NOTIF_BAYAR', notifBayar);
     props.setProperty('TG_NOTIF_PENGELUARAN', notifPengeluaran);
@@ -329,13 +396,21 @@ function aktifkanWebhookTelegram(token) {
     const daftarPerintah = [
       { command: 'menu', description: 'Tampilkan tombol menu cepat & Aplikasi Kas' },
       { command: 'saldo', description: 'Cek saldo kas kelas saat ini' },
+      { command: 'tunggakan', description: 'Cek tunggakan siswa (semua / bulan / minggu / nama)' },
+      { command: 'belumlunas', description: 'Info siswa belum lunas & total tunggakan' },
+      { command: 'cek', description: 'Cek status & riwayat bayar siswa (/cek Nama/NIS)' },
       { command: 'riwayat', description: 'Lihat 10 transaksi kas terbaru' },
-      { command: 'cek', description: 'Cek status kas siswa (/cek NIS atau Nama)' },
+      { command: 'pemasukan', description: 'Lihat ringkasan & daftar pemasukan kas' },
+      { command: 'pengeluaran', description: 'Lihat ringkasan & daftar pengeluaran kas' },
+      { command: 'laporan', description: 'Laporan keuangan lengkap & rekap lunas/belum' },
       { command: 'rekap', description: 'Rekap kas minggu ini & bulan ini' },
-      { command: 'belumlunas', description: 'Info tunggakan kas penuh Minggu 1–4 & total belum lunas' },
+      { command: 'input', description: '[Admin] Menu input pembayaran/pemasukan/pengeluaran' },
+      { command: 'bayar', description: '[Admin] Catat bayar siswa (/bayar Nama | Nominal | Periode)' },
+      { command: 'masuk', description: '[Admin] Catat pemasukan (/masuk Nominal | Kategori | Ket)' },
+      { command: 'keluar', description: '[Admin] Catat pengeluaran (/keluar Nominal | Kategori | Ket)' },
       { command: 'keyboard', description: 'Tampilkan tombol keyboard cepat di bawah chat' },
-      { command: 'id', description: 'Lihat Chat ID grup/chat ini' },
-      { command: 'bantuan', description: 'Panduan perintah bot kas' }
+      { command: 'id', description: 'Lihat Chat ID & User ID Telegram Anda' },
+      { command: 'bantuan', description: 'Panduan lengkap perintah bot kas' }
     ];
     [{ type: 'default' }, { type: 'all_group_chats' }, { type: 'all_chat_administrators' }].forEach(sc => {
       try {
@@ -480,9 +555,18 @@ function prosesWebhookTelegram_(e) {
 const PETA_TOMBOL_TG_ = {
   '💰 Saldo Kas': '/saldo',
   '📋 Riwayat Kas': '/riwayat',
+  '📈 Pemasukan': '/pemasukan',
+  '📉 Pengeluaran': '/pengeluaran',
   '📊 Rekap Kas': '/rekap',
   '⚠️ Tunggakan M1–M4': '/belumlunas',
+  '⚠️ Tunggakan': '/tunggakan',
+  '📑 Laporan Kas': '/laporan',
   '🔍 Cek Siswa': '/cek',
+  '➕ Input Admin': '/input',
+  '💵 Catat Bayar Siswa': '/wiz_bayar',
+  '📈 Catat Pemasukan': '/wiz_masuk',
+  '📉 Catat Pengeluaran': '/wiz_keluar',
+  '❌ Batal Input': '/batal',
   'ℹ️ Bantuan': '/bantuan',
   '❌ Tutup Menu': '/tutupmenu'
 };
@@ -492,16 +576,19 @@ function petakanTombolTg_(teks) {
   return Object.prototype.hasOwnProperty.call(PETA_TOMBOL_TG_, s) ? PETA_TOMBOL_TG_[s] : '';
 }
 
-function buatReplyKeyboardTg_(isGrup, paksaKeyboard) {
+function buatReplyKeyboardTg_(isGrup, paksaKeyboard, isAdmin) {
   const urlApp = CONFIG_APP.publicAppUrl || CONFIG_APP.webAppUrl;
   if (!isGrup) {
+    const rows = [
+      [{ text: '💰 Saldo Kas' }, { text: '⚠️ Tunggakan' }],
+      [{ text: '📈 Pemasukan' }, { text: '📉 Pengeluaran' }],
+      [{ text: '📋 Riwayat Kas' }, { text: '📑 Laporan Kas' }],
+      [{ text: '🔍 Cek Siswa' }, { text: 'ℹ️ Bantuan' }]
+    ];
+    if (isAdmin) rows.push([{ text: '➕ Input Admin' }]);
+    rows.push([{ text: '📱 Buka Aplikasi Kas', web_app: { url: urlApp } }]);
     return {
-      keyboard: [
-        [{ text: '💰 Saldo Kas' }, { text: '📋 Riwayat Kas' }],
-        [{ text: '📊 Rekap Kas' }, { text: '⚠️ Tunggakan M1–M4' }],
-        [{ text: '🔍 Cek Siswa' }, { text: 'ℹ️ Bantuan' }],
-        [{ text: '📱 Buka Aplikasi Kas', web_app: { url: urlApp } }]
-      ],
+      keyboard: rows,
       resize_keyboard: true,
       is_persistent: true,
       input_field_placeholder: 'Pilih menu atau ketik /cek Nama...'
@@ -510,8 +597,9 @@ function buatReplyKeyboardTg_(isGrup, paksaKeyboard) {
   if (paksaKeyboard) {
     return {
       keyboard: [
-        [{ text: '💰 Saldo Kas' }, { text: '📋 Riwayat Kas' }],
-        [{ text: '📊 Rekap Kas' }, { text: '⚠️ Tunggakan M1–M4' }],
+        [{ text: '💰 Saldo Kas' }, { text: '⚠️ Tunggakan' }],
+        [{ text: '📈 Pemasukan' }, { text: '📉 Pengeluaran' }],
+        [{ text: '📋 Riwayat Kas' }, { text: '📑 Laporan Kas' }],
         [{ text: '🔍 Cek Siswa' }, { text: '❌ Tutup Menu' }]
       ],
       resize_keyboard: true,
@@ -521,11 +609,447 @@ function buatReplyKeyboardTg_(isGrup, paksaKeyboard) {
   }
   return {
     inline_keyboard: [
-      [{ text: '💰 Saldo Kas', callback_data: '/saldo' }, { text: '📋 Riwayat', callback_data: '/riwayat' }],
-      [{ text: '📊 Rekap Kas', callback_data: '/rekap' }, { text: '⚠️ Tunggakan M1–M4', callback_data: '/belumlunas' }],
-      [{ text: '📱 Buka Aplikasi Kas', url: urlApp }]
+      [{ text: '💰 Saldo Kas', callback_data: '/saldo' }, { text: '⚠️ Tunggakan', callback_data: '/tunggakan' }],
+      [{ text: '📈 Pemasukan', callback_data: '/pemasukan' }, { text: '📉 Pengeluaran', callback_data: '/pengeluaran' }],
+      [{ text: '📋 Riwayat', callback_data: '/riwayat' }, { text: '📑 Laporan', callback_data: '/laporan' }],
+      [{ text: '➕ Input Admin', callback_data: '/input' }, { text: '📱 Aplikasi Kas', url: urlApp }]
     ]
   };
+}
+
+function buatMenuInputAdminTg_(isGrup) {
+  if (!isGrup) {
+    return {
+      keyboard: [
+        [{ text: '💵 Catat Bayar Siswa' }],
+        [{ text: '📈 Catat Pemasukan' }, { text: '📉 Catat Pengeluaran' }],
+        [{ text: '❌ Batal Input' }, { text: '💰 Saldo Kas' }]
+      ],
+      resize_keyboard: true,
+      one_time_keyboard: false,
+      input_field_placeholder: 'Pilih jenis transaksi yang ingin dicatat...'
+    };
+  }
+  return {
+    inline_keyboard: [
+      [{ text: '💵 Panduan /bayar', callback_data: '/bayar' }, { text: '📈 Panduan /masuk', callback_data: '/masuk' }],
+      [{ text: '📉 Panduan /keluar', callback_data: '/keluar' }, { text: '📑 Laporan', callback_data: '/laporan' }]
+    ]
+  };
+}
+
+function kunciWizardTg_(chatId, userId) {
+  return 'TG_WIZ_' + String(chatId) + '_' + String(userId);
+}
+
+function simpanWizardTg_(chatId, userId, state) {
+  try {
+    CacheService.getScriptCache().put(kunciWizardTg_(chatId, userId), JSON.stringify(state), 600);
+  } catch (e) { /* abaikan */ }
+}
+
+function bacaWizardTg_(chatId, userId) {
+  try {
+    const raw = CacheService.getScriptCache().get(kunciWizardTg_(chatId, userId));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function hapusWizardTg_(chatId, userId) {
+  try { CacheService.getScriptCache().remove(kunciWizardTg_(chatId, userId)); } catch (e) { /* abaikan */ }
+}
+
+function parseNominalTg_(raw) {
+  const bersih = String(raw || '').replace(/rp\.?/ig, '').replace(/[.,\s_]/g, '').trim();
+  if (!/^\d+$/.test(bersih)) return NaN;
+  return Number(bersih);
+}
+
+function parseTanggalTg_(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s || s === '-' || s === 'hari ini' || s === 'today' || s === 'skrg' || s === 'sekarang') return hariIni_();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) {
+    return dmy[3] + '-' + String(dmy[2]).padStart(2, '0') + '-' + String(dmy[1]).padStart(2, '0');
+  }
+  throw new Error('Format tanggal tidak valid. Gunakan YYYY-MM-DD (contoh ' + hariIni_() + ') atau ketik "hari ini".');
+}
+
+function cariSiswaTg_(kata) {
+  const q = String(kata || '').trim().toLowerCase();
+  if (!q) return { status: 'kosong', daftar: [] };
+  const aktif = bacaTabel_(SHEETS.SISWA, true).filter(s => String(s.Status || 'Aktif') === 'Aktif');
+  const tepatNis = aktif.filter(s => String(s.NIS).toLowerCase() === q);
+  if (tepatNis.length === 1) return { status: 'ok', siswa: tepatNis[0] };
+  const tepatNama = aktif.filter(s => String(s.NamaSiswa).toLowerCase() === q);
+  if (tepatNama.length === 1) return { status: 'ok', siswa: tepatNama[0] };
+  const cocok = aktif.filter(s => String(s.NIS).toLowerCase().indexOf(q) !== -1 || String(s.NamaSiswa).toLowerCase().indexOf(q) !== -1);
+  if (cocok.length === 1) return { status: 'ok', siswa: cocok[0] };
+  if (!cocok.length) return { status: 'tidak_ada', daftar: [] };
+  return { status: 'ganda', daftar: cocok.slice(0, 8) };
+}
+
+function daftarKategoriAktifTg_(jenis) {
+  return bacaTabel_(SHEETS.KATEGORI, true).filter(k =>
+    String(k.Status || 'Aktif') === 'Aktif' &&
+    String(k.Jenis) === jenis &&
+    String(k.NamaKategori).toLowerCase() !== NAMA_KATEGORI_IURAN.toLowerCase()
+  );
+}
+
+function cariKategoriTg_(kata, jenis) {
+  const daftar = daftarKategoriAktifTg_(jenis);
+  const q = String(kata || '').trim();
+  if (!q) return { status: 'kosong', daftar: daftar };
+  if (/^\d+$/.test(q)) {
+    const idx = Number(q) - 1;
+    if (idx >= 0 && idx < daftar.length) return { status: 'ok', kategori: daftar[idx] };
+  }
+  const ql = q.toLowerCase();
+  const tepat = daftar.find(k => String(k.NamaKategori).toLowerCase() === ql);
+  if (tepat) return { status: 'ok', kategori: tepat };
+  const cocok = daftar.filter(k => String(k.NamaKategori).toLowerCase().indexOf(ql) !== -1);
+  if (cocok.length === 1) return { status: 'ok', kategori: cocok[0] };
+  return { status: cocok.length ? 'ganda' : 'tidak_ada', daftar: cocok.length ? cocok : daftar };
+}
+
+function prosesPerintahAdminTg_(cmd, arg, from, chatId, isGrup) {
+  const auth = cekAdminTelegram_(from);
+  if (!auth.ok) return { teks: auth.pesan };
+  const sesiTg = { id: 'TG:' + auth.nama, nama: 'Telegram (' + auth.nama + ')', role: 'Admin' };
+  const judul = escHtmlTg_(CONFIG_APP.judul);
+
+  if (cmd === '/input') {
+    const baris = [
+      '<b>' + judul + ' — Mode Input Admin</b>',
+      'Halo <b>' + escHtmlTg_(auth.nama) + '</b>! Semua input di sini langsung tersimpan & sinkron otomatis ke Google Sheets dan Website.',
+      ''
+    ];
+    if (!isGrup) {
+      baris.push(
+        'Pilih tombol di bawah untuk panduan langkah demi langkah, atau pakai perintah cepat 1 baris:',
+        '• <code>/bayar Nama/NIS | Nominal | Periode | Tanggal | Ket</code>',
+        '• <code>/masuk Nominal | Kategori | Keterangan | Tanggal</code>',
+        '• <code>/keluar Nominal | Kategori | Keterangan | Tanggal</code>'
+      );
+    } else {
+      baris.push(
+        'Format perintah cepat 1 baris (langsung di grup atau chat pribadi):',
+        '• <b>Bayar Siswa:</b> <code>/bayar Rafano | 15000 | AUTO</code>',
+        '• <b>Pemasukan:</b> <code>/masuk 50000 | Pemasukan Lainnya | Sumbangan</code>',
+        '• <b>Pengeluaran:</b> <code>/keluar 15000 | Perlengkapan Kelas | Beli spidol</code>',
+        '',
+        '<i>Tips: Untuk input interaktif bertahap lewat tombol, kirim /input lewat chat pribadi ke bot.</i>'
+      );
+    }
+    return { teks: baris.join('\n'), replyMarkup: buatMenuInputAdminTg_(isGrup) };
+  }
+
+  if (cmd === '/wiz_bayar' || cmd === '/wiz_masuk' || cmd === '/wiz_keluar') {
+    if (isGrup) {
+      const petaCmd = { '/wiz_bayar': '/bayar', '/wiz_masuk': '/masuk', '/wiz_keluar': '/keluar' };
+      return prosesPerintahAdminTg_(petaCmd[cmd], '', from, chatId, isGrup);
+    }
+    const tombolBatal = { keyboard: [[{ text: '❌ Batal Input' }]], resize_keyboard: true };
+    if (cmd === '/wiz_bayar') {
+      simpanWizardTg_(chatId, auth.id, { jenis: 'bayar', tahap: 'siswa', data: {} });
+      return {
+        teks: '<b>💵 Catat Pembayaran Siswa (Langkah 1/4)</b>\nKetik <b>Nama</b> atau <b>NIS</b> siswa yang membayar:',
+        replyMarkup: tombolBatal
+      };
+    }
+    const jenisTrx = cmd === '/wiz_masuk' ? 'Pemasukan' : 'Pengeluaran';
+    const daftarKat = daftarKategoriAktifTg_(jenisTrx);
+    if (!daftarKat.length) {
+      return { teks: 'Belum ada kategori aktif untuk ' + jenisTrx + '. Tambahkan terlebih dahulu di website.' };
+    }
+    simpanWizardTg_(chatId, auth.id, { jenis: cmd === '/wiz_masuk' ? 'masuk' : 'keluar', tahap: 'kategori', data: {} });
+    const listK = daftarKat.map((k, i) => (i + 1) + '. ' + escHtmlTg_(k.NamaKategori)).join('\n');
+    return {
+      teks: '<b>' + (jenisTrx === 'Pemasukan' ? '📈 Catat Pemasukan' : '📉 Catat Pengeluaran') + ' (Langkah 1/3)</b>\nBalas dengan <b>nomor</b> atau <b>nama kategori</b>:\n' + listK,
+      replyMarkup: tombolBatal
+    };
+  }
+
+  if (cmd === '/bayar') {
+    if (!arg) {
+      const peng = bacaPengaturan_();
+      return {
+        teks: [
+          '<b>💵 Cara Catat Pembayaran Siswa</b>',
+          'Format: <code>/bayar Nama/NIS | Nominal | Periode(opsional) | Tanggal(opsional) | Ket(opsional)</code>',
+          '',
+          '<b>Contoh:</b>',
+          '• Otomatis lunasi tunggakan terlama: <code>/bayar Rafano | 15000</code>',
+          '• Beberapa minggu sekaligus: <code>/bayar Rafano | 15000 | M2..M4</code>',
+          '• Satu atau beberapa bulan: <code>/bayar Rafano | 40000 | 2026-11..2026-12</code>',
+          '• Cicilan minggu tertentu: <code>/bayar 2026001 | 3000 | ' + escHtmlTg_(peng.periodeAktif) + ' | ' + hariIni_() + ' | Cicil</code>'
+        ].join('\n')
+      };
+    }
+    const parts = arg.split('|').map(s => s.trim());
+    if (parts.length < 2) {
+      return { teks: '⚠️ Format kurang lengkap. Gunakan tanda <code>|</code> sebagai pemisah:\n<code>/bayar Nama/NIS | Nominal | Periode(opsional) | Tanggal(opsional) | Ket(opsional)</code>' };
+    }
+    const hasilSiswa = cariSiswaTg_(parts[0]);
+    if (hasilSiswa.status === 'tidak_ada') {
+      return { teks: '⚠️ Siswa "<b>' + escHtmlTg_(parts[0]) + '</b>" tidak ditemukan di daftar siswa aktif.' };
+    }
+    if (hasilSiswa.status === 'ganda') {
+      return {
+        teks: '⚠️ Ditemukan beberapa siswa cocok. Gunakan NIS atau nama lebih lengkap:\n' +
+          hasilSiswa.daftar.map(s => '• <code>' + escHtmlTg_(s.NIS) + '</code> ' + escHtmlTg_(s.NamaSiswa) + ' (' + escHtmlTg_(s.Kelas) + ')').join('\n')
+      };
+    }
+    const nominal = parseNominalTg_(parts[1]);
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      return { teks: '⚠️ Nominal tidak valid ("' + escHtmlTg_(parts[1]) + '"). Contoh: <code>15000</code>' };
+    }
+    const periodeRaw = parts[2] || 'AUTO';
+    const tgl = parseTanggalTg_(parts[3] || '');
+    const ket = parts.slice(4).join(' | ').trim() || 'Input via Telegram';
+
+    const hasil = simpanIuranMultiPeriode_(sesiTg, {
+      ID_Siswa: hasilSiswa.siswa.ID,
+      Nominal: nominal,
+      Periode: periodeRaw,
+      Tanggal: tgl,
+      Keterangan: ket
+    }, { tanpaNotif: String(chatId) === String(bacaPengaturanTelegram_().chatId).split(',')[0].trim() });
+
+    const ringkas = hitungRingkasanDashboard_({ id: 'BOT', role: 'Guru' });
+    const baris = [
+      '✅ <b>Pembayaran Berhasil Dicatat & Sinkron!</b>',
+      'Siswa: <b>' + escHtmlTg_(hasil.NamaSiswa) + '</b> (' + escHtmlTg_(hasil.Kelas) + ' · NIS <code>' + escHtmlTg_(hasil.NIS) + '</code>)',
+      'Tanggal: ' + escHtmlTg_(hasil.Tanggal),
+      'Total Bayar: <b>' + escHtmlTg_(formatRupiahServer_(hasil.TotalNominal)) + '</b>',
+      'Dicatat oleh: ' + escHtmlTg_(hasil.NamaPencatat),
+      ''
+    ];
+    hasil.Rincian.slice(0, 12).forEach(r => {
+      baris.push('• <code>' + escHtmlTg_(r.NoKuitansi) + '</code> ' + escHtmlTg_(labelPeriodeServer_(r.Periode)) + ' — <b>' + escHtmlTg_(formatRupiahServer_(r.Nominal)) + '</b> (' + escHtmlTg_(r.StatusBayar) + ')');
+    });
+    if (hasil.Rincian.length > 12) baris.push('... +' + (hasil.Rincian.length - 12) + ' periode lainnya');
+    baris.push(
+      '',
+      hasil.SisaTunggakanSetelah > 0
+        ? ('Sisa tunggakan siswa: <b>' + escHtmlTg_(formatRupiahServer_(hasil.SisaTunggakanSetelah)) + '</b> (' + escHtmlTg_(hasil.LabelTunggakanSetelah) + ')')
+        : 'Status siswa: <b>Lunas penuh semua periode dipantau</b>',
+      'Saldo Kas Terbaru: <b>' + escHtmlTg_(formatRupiahServer_(ringkas.saldoSaatIni)) + '</b>'
+    );
+    return { teks: baris.join('\n') };
+  }
+
+  if (cmd === '/masuk' || cmd === '/keluar') {
+    const jenis = cmd === '/masuk' ? 'Pemasukan' : 'Pengeluaran';
+    const daftarKat = daftarKategoriAktifTg_(jenis);
+    if (!arg) {
+      const listK = daftarKat.map((k, i) => (i + 1) + '. ' + escHtmlTg_(k.NamaKategori)).join('\n') || '(Belum ada kategori)';
+      return {
+        teks: [
+          '<b>' + (jenis === 'Pemasukan' ? '📈 Cara Catat Pemasukan Kas' : '📉 Cara Catat Pengeluaran Kas') + '</b>',
+          'Format: <code>' + cmd + ' Nominal | Kategori | Keterangan | Tanggal(opsional)</code>',
+          '',
+          '<b>Kategori ' + jenis + ' tersedia:</b>',
+          listK,
+          '',
+          '<b>Contoh:</b>',
+          jenis === 'Pemasukan'
+            ? '<code>/masuk 50000 | 1 | Sumbangan donatur kelas</code>'
+            : '<code>/keluar 15000 | 1 | Beli spidol & penghapus</code>'
+        ].join('\n')
+      };
+    }
+    const parts = arg.split('|').map(s => s.trim());
+    if (parts.length < 3) {
+      return { teks: '⚠️ Format kurang lengkap. Gunakan pemisah <code>|</code>:\n<code>' + cmd + ' Nominal | Kategori | Keterangan | Tanggal(opsional)</code>' };
+    }
+    const nominal = parseNominalTg_(parts[0]);
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      return { teks: '⚠️ Nominal tidak valid ("' + escHtmlTg_(parts[0]) + '"). Contoh: <code>25000</code>' };
+    }
+    const resKat = cariKategoriTg_(parts[1], jenis);
+    if (resKat.status !== 'ok') {
+      const listK = (resKat.daftar || []).map((k, i) => (i + 1) + '. ' + escHtmlTg_(k.NamaKategori)).join('\n');
+      return { teks: '⚠️ Kategori "' + escHtmlTg_(parts[1]) + '" tidak cocok secara unik. Pilih salah satu:\n' + listK };
+    }
+    const ket = parts[2];
+    if (!ket) return { teks: '⚠️ Keterangan transaksi wajib diisi.' };
+    const tgl = parseTanggalTg_(parts[3] || '');
+    const trx = simpanTransaksiInternal_(sesiTg, {
+      Tanggal: tgl,
+      Jenis: jenis,
+      ID_Kategori: resKat.kategori.ID,
+      Nominal: nominal,
+      Keterangan: ket
+    }, '');
+    return {
+      teks: [
+        '✅ <b>' + jenis + ' Berhasil Dicatat & Sinkron!</b>',
+        'Kode: <code>' + escHtmlTg_(trx.KodeTransaksi) + '</code>',
+        'Tanggal: ' + escHtmlTg_(trx.Tanggal),
+        'Kategori: <b>' + escHtmlTg_(trx.NamaKategori) + '</b>',
+        'Nominal: <b>' + escHtmlTg_(formatRupiahServer_(trx.Nominal)) + '</b>',
+        'Keterangan: ' + escHtmlTg_(trx.Keterangan),
+        'Dicatat oleh: ' + escHtmlTg_(trx.NamaPencatat),
+        'Saldo Kas Terbaru: <b>' + escHtmlTg_(formatRupiahServer_(trx.SaldoSetelah)) + '</b>'
+      ].join('\n')
+    };
+  }
+
+  return null;
+}
+
+function prosesLangkahWizardTg_(state, teks, from, chatId) {
+  const auth = cekAdminTelegram_(from);
+  if (!auth.ok) { hapusWizardTg_(chatId, from.id); return { teks: auth.pesan }; }
+  const tombolBatal = { keyboard: [[{ text: '❌ Batal Input' }]], resize_keyboard: true };
+  const sesiTg = { id: 'TG:' + auth.nama, nama: 'Telegram (' + auth.nama + ')', role: 'Admin' };
+
+  if (state.jenis === 'bayar') {
+    if (state.tahap === 'siswa') {
+      const res = cariSiswaTg_(teks);
+      if (res.status !== 'ok') {
+        const tambahan = res.status === 'ganda'
+          ? '\n' + res.daftar.map(s => '• <code>' + escHtmlTg_(s.NIS) + '</code> ' + escHtmlTg_(s.NamaSiswa)).join('\n')
+          : '';
+        return { teks: '⚠️ Siswa tidak ditemukan unik. Ketik Nama lengkap atau NIS:' + tambahan, replyMarkup: tombolBatal };
+      }
+      state.data.ID_Siswa = res.siswa.ID;
+      state.data.NamaSiswa = res.siswa.NamaSiswa;
+      state.data.NIS = res.siswa.NIS;
+      state.tahap = 'nominal';
+      simpanWizardTg_(chatId, auth.id, state);
+      const t = cekTunggakanLengkap_({ id: 'BOT', role: 'Guru' }, { mode: 'seluruh', q: res.siswa.NIS, status: 'semua' });
+      const infoS = t.daftar.find(x => String(x.ID) === String(res.siswa.ID));
+      const infoT = infoS && infoS.TotalNominal > 0
+        ? ('\nTunggakan saat ini: <b>' + escHtmlTg_(formatRupiahServer_(infoS.TotalNominal)) + '</b> (' + escHtmlTg_(infoS.LabelPeriodeBelum) + ')')
+        : '\nStatus saat ini: <b>Lunas penuh</b>';
+      return {
+        teks: '<b>💵 Bayar Siswa (Langkah 2/4)</b>\nSiswa: <b>' + escHtmlTg_(res.siswa.NamaSiswa) + '</b>' + infoT + '\n\nKetik <b>Nominal pembayaran</b> (contoh: <code>15000</code>):',
+        replyMarkup: tombolBatal
+      };
+    }
+    if (state.tahap === 'nominal') {
+      const nom = parseNominalTg_(teks);
+      if (!Number.isFinite(nom) || nom <= 0) {
+        return { teks: '⚠️ Nominal harus angka lebih dari 0 (contoh: <code>10000</code>).', replyMarkup: tombolBatal };
+      }
+      state.data.Nominal = nom;
+      state.tahap = 'periode';
+      simpanWizardTg_(chatId, auth.id, state);
+      const peng = bacaPengaturan_();
+      return {
+        teks: [
+          '<b>💵 Bayar Siswa (Langkah 3/4)</b>',
+          'Siswa: <b>' + escHtmlTg_(state.data.NamaSiswa) + '</b> · Nominal: <b>' + escHtmlTg_(formatRupiahServer_(nom)) + '</b>',
+          '',
+          'Ketik <b>Periode</b> pembayaran:',
+          '• Ketik <code>AUTO</code> untuk lunasi otomatis dari tunggakan terlama',
+          '• Contoh minggu: <code>' + escHtmlTg_(peng.periodeAktif) + '</code> atau <code>M2..M4</code>',
+          '• Contoh bulan: <code>' + escHtmlTg_(peng.bulanAktif) + '</code> atau <code>2026-11..2026-12</code>'
+        ].join('\n'),
+        replyMarkup: { keyboard: [[{ text: 'AUTO' }, { text: peng.periodeAktif }], [{ text: '❌ Batal Input' }]], resize_keyboard: true }
+      };
+    }
+    if (state.tahap === 'periode') {
+      try { uraiDaftarPeriode_(teks, bacaPengaturan_()); } catch (err) {
+        return { teks: '⚠️ ' + escHtmlTg_(err.message) + '\nCoba lagi (atau ketik <code>AUTO</code>):', replyMarkup: tombolBatal };
+      }
+      state.data.Periode = teks;
+      state.tahap = 'ket';
+      simpanWizardTg_(chatId, auth.id, state);
+      return {
+        teks: '<b>💵 Bayar Siswa (Langkah 4/4)</b>\nKetik <b>Keterangan</b> (atau ketik <code>-</code> untuk tanpa keterangan).\nOpsional tambahkan tanggal dengan <code>|</code>, contoh: <code>Bayar tunai | ' + hariIni_() + '</code>',
+        replyMarkup: { keyboard: [[{ text: '-' }], [{ text: '❌ Batal Input' }]], resize_keyboard: true }
+      };
+    }
+    if (state.tahap === 'ket') {
+      const p = teks.split('|').map(s => s.trim());
+      const ket = (!p[0] || p[0] === '-') ? 'Input via Telegram' : p[0];
+      const tgl = parseTanggalTg_(p[1] || '');
+      hapusWizardTg_(chatId, auth.id);
+      const hasil = simpanIuranMultiPeriode_(sesiTg, {
+        ID_Siswa: state.data.ID_Siswa,
+        Nominal: state.data.Nominal,
+        Periode: state.data.Periode,
+        Tanggal: tgl,
+        Keterangan: ket
+      });
+      const ringkas = hitungRingkasanDashboard_({ id: 'BOT', role: 'Guru' });
+      const rinc = hasil.Rincian.slice(0, 10).map(r => '• ' + escHtmlTg_(labelPeriodeServer_(r.Periode)) + ' — <b>' + escHtmlTg_(formatRupiahServer_(r.Nominal)) + '</b> (' + escHtmlTg_(r.StatusBayar) + ')');
+      return {
+        teks: [
+          '✅ <b>Pembayaran Siswa Berhasil Disimpan!</b>',
+          'Siswa: <b>' + escHtmlTg_(hasil.NamaSiswa) + '</b> (' + escHtmlTg_(hasil.Kelas) + ')',
+          'Tanggal: ' + escHtmlTg_(hasil.Tanggal) + ' · Total: <b>' + escHtmlTg_(formatRupiahServer_(hasil.TotalNominal)) + '</b>',
+          ''
+        ].concat(rinc).concat([
+          '',
+          hasil.SisaTunggakanSetelah > 0 ? ('Sisa tunggakan: <b>' + escHtmlTg_(formatRupiahServer_(hasil.SisaTunggakanSetelah)) + '</b>') : 'Status: <b>Lunas penuh</b>',
+          'Saldo Kas Terbaru: <b>' + escHtmlTg_(formatRupiahServer_(ringkas.saldoSaatIni)) + '</b>'
+        ]).join('\n'),
+        replyMarkup: buatReplyKeyboardTg_(false, false, true)
+      };
+    }
+  }
+
+  if (state.jenis === 'masuk' || state.jenis === 'keluar') {
+    const jenis = state.jenis === 'masuk' ? 'Pemasukan' : 'Pengeluaran';
+    if (state.tahap === 'kategori') {
+      const resK = cariKategoriTg_(teks, jenis);
+      if (resK.status !== 'ok') {
+        const listK = (resK.daftar || []).map((k, i) => (i + 1) + '. ' + escHtmlTg_(k.NamaKategori)).join('\n');
+        return { teks: '⚠️ Pilih nomor atau nama kategori yang sesuai:\n' + listK, replyMarkup: tombolBatal };
+      }
+      state.data.ID_Kategori = resK.kategori.ID;
+      state.data.NamaKategori = resK.kategori.NamaKategori;
+      state.tahap = 'nominal';
+      simpanWizardTg_(chatId, auth.id, state);
+      return {
+        teks: '<b>' + jenis + ' (Langkah 2/3)</b>\nKategori: <b>' + escHtmlTg_(resK.kategori.NamaKategori) + '</b>\n\nKetik <b>Nominal</b> (contoh: <code>25000</code>):',
+        replyMarkup: tombolBatal
+      };
+    }
+    if (state.tahap === 'nominal') {
+      const nom = parseNominalTg_(teks);
+      if (!Number.isFinite(nom) || nom <= 0) {
+        return { teks: '⚠️ Nominal harus angka lebih dari 0 (contoh: <code>25000</code>).', replyMarkup: tombolBatal };
+      }
+      state.data.Nominal = nom;
+      state.tahap = 'ket';
+      simpanWizardTg_(chatId, auth.id, state);
+      return {
+        teks: '<b>' + jenis + ' (Langkah 3/3)</b>\nKetik <b>Keterangan</b> transaksi.\nOpsional tambahkan tanggal setelah <code>|</code>, contoh: <code>Beli spidol 3 pcs | ' + hariIni_() + '</code>',
+        replyMarkup: tombolBatal
+      };
+    }
+    if (state.tahap === 'ket') {
+      const p = teks.split('|').map(s => s.trim());
+      const ket = p[0];
+      if (!ket) return { teks: '⚠️ Keterangan tidak boleh kosong.', replyMarkup: tombolBatal };
+      const tgl = parseTanggalTg_(p[1] || '');
+      hapusWizardTg_(chatId, auth.id);
+      const trx = simpanTransaksiInternal_(sesiTg, {
+        Tanggal: tgl, Jenis: jenis, ID_Kategori: state.data.ID_Kategori, Nominal: state.data.Nominal, Keterangan: ket
+      }, '');
+      return {
+        teks: [
+          '✅ <b>' + jenis + ' Berhasil Disimpan!</b>',
+          'Kode: <code>' + escHtmlTg_(trx.KodeTransaksi) + '</code>',
+          'Tanggal: ' + escHtmlTg_(trx.Tanggal),
+          'Kategori: <b>' + escHtmlTg_(trx.NamaKategori) + '</b>',
+          'Nominal: <b>' + escHtmlTg_(formatRupiahServer_(trx.Nominal)) + '</b>',
+          'Keterangan: ' + escHtmlTg_(trx.Keterangan),
+          'Saldo Kas Terbaru: <b>' + escHtmlTg_(formatRupiahServer_(trx.SaldoSetelah)) + '</b>'
+        ].join('\n'),
+        replyMarkup: buatReplyKeyboardTg_(false, false, true)
+      };
+    }
+  }
+  hapusWizardTg_(chatId, auth.id);
+  return null;
 }
 
 function jawabCallbackTelegram_(callbackId) {
@@ -557,14 +1081,28 @@ function prosesSatuUpdateTelegram_(upd) {
     if (!cb.message || !cb.message.chat || !cb.data) return;
     const chatId = String(cb.message.chat.id);
     const isGrup = cb.message.chat.type && cb.message.chat.type !== 'private';
+    const isAdmin = cekAdminTelegram_(cb.from).ok;
     try { batasiLaju_('tg_cmd_' + chatId, 25, 60); } catch (err) { return; }
     const bagian = String(cb.data || '').trim().split(/\s+/);
     const cmd = bagian[0].toLowerCase().split('@')[0];
     const arg = bagian.slice(1).join(' ').trim();
-    const balasan = formatBalasanTelegramCepat_(chatId, cmd, arg);
+    const opsi = { replyMarkup: buatReplyKeyboardTg_(isGrup, false, isAdmin) };
+    if (cb.message.message_thread_id) opsi.threadId = cb.message.message_thread_id;
+    let balasan = '';
+    if (cmd === '/input' || cmd === '/bayar' || cmd === '/masuk' || cmd === '/keluar' || cmd === '/wiz_bayar' || cmd === '/wiz_masuk' || cmd === '/wiz_keluar') {
+      try {
+        const resAdm = prosesPerintahAdminTg_(cmd, arg, cb.from, chatId, isGrup);
+        if (resAdm) {
+          balasan = resAdm.teks;
+          if (resAdm.replyMarkup) opsi.replyMarkup = resAdm.replyMarkup;
+        }
+      } catch (err) {
+        balasan = '⚠️ Gagal memproses: ' + escHtmlTg_(err && err.message ? err.message : 'Terjadi kesalahan.');
+      }
+    } else {
+      balasan = formatBalasanTelegramCepat_(chatId, cmd, arg, cb.from);
+    }
     if (balasan) {
-      const opsi = { replyMarkup: buatReplyKeyboardTg_(isGrup, false) };
-      if (cb.message.message_thread_id) opsi.threadId = cb.message.message_thread_id;
       const res = kirimTelegram_(chatId, balasan, opsi);
       try {
         CacheService.getScriptCache().put('TG_LAST_LOG',
@@ -580,6 +1118,7 @@ function prosesSatuUpdateTelegram_(upd) {
   if (msg.from && msg.from.is_bot && !isAnonAdmin) return;
   const chatId = String(msg.chat.id);
   const isGrup = msg.chat.type && msg.chat.type !== 'private';
+  const isAdmin = cekAdminTelegram_(msg.from).ok;
   const raw = String(msg.text || '').trim();
   if (!raw) return;
 
@@ -587,34 +1126,86 @@ function prosesSatuUpdateTelegram_(upd) {
   if (isGrup && !raw.startsWith('/') && !dariTombol) return;
 
   try { batasiLaju_('tg_cmd_' + chatId, 25, 60); } catch (err) { return; }
+
+  const opsiDasar = {};
+  if (msg.message_id) opsiDasar.replyTo = msg.message_id;
+  if (msg.message_thread_id) opsiDasar.threadId = msg.message_thread_id;
+
   const teksProses = dariTombol || raw;
   const bagian = teksProses.split(/\s+/);
   const cmdMentah = bagian[0].toLowerCase().split('@')[0];
-  const cmd = cmdMentah.startsWith('/') ? cmdMentah : ('/' + cmdMentah);
+  const cmd = (dariTombol || raw.startsWith('/')) ? (cmdMentah.startsWith('/') ? cmdMentah : ('/' + cmdMentah)) : '';
   const arg = bagian.slice(1).join(' ').trim();
 
-  if (cmd === '/tutupmenu') {
-    const opsiTutup = { replyMarkup: { remove_keyboard: true, selective: isGrup } };
-    if (msg.message_id) opsiTutup.replyTo = msg.message_id;
-    if (msg.message_thread_id) opsiTutup.threadId = msg.message_thread_id;
+  if (cmd === '/batal') {
+    if (msg.from && msg.from.id !== undefined) hapusWizardTg_(chatId, msg.from.id);
+    kirimTelegram_(chatId, 'Input transaksi dibatalkan.', Object.assign({}, opsiDasar, { replyMarkup: buatReplyKeyboardTg_(isGrup, false, isAdmin) }));
+    return;
+  }
+
+  // Cek apakah admin sedang berada dalam sesi wizard input (khusus private chat)
+  if (!isGrup && !cmd && msg.from && msg.from.id !== undefined) {
+    const wiz = bacaWizardTg_(chatId, msg.from.id);
+    if (wiz) {
+      try {
+        const resWiz = prosesLangkahWizardTg_(wiz, raw, msg.from, chatId);
+        if (resWiz && resWiz.teks) {
+          const opsiW = Object.assign({}, opsiDasar);
+          if (resWiz.replyMarkup) opsiW.replyMarkup = resWiz.replyMarkup;
+          kirimTelegram_(chatId, resWiz.teks, opsiW);
+          return;
+        }
+      } catch (err) {
+        kirimTelegram_(chatId, '⚠️ ' + escHtmlTg_(err && err.message ? err.message : 'Input tidak valid.'), opsiDasar);
+        return;
+      }
+    }
+  }
+
+  const cmdFinal = cmd || ('/' + cmdMentah);
+
+  if (cmdFinal === '/tutupmenu') {
+    const opsiTutup = Object.assign({}, opsiDasar, { replyMarkup: { remove_keyboard: true, selective: isGrup } });
     kirimTelegram_(chatId, 'Tombol keyboard disembunyikan. Ketik /menu atau /keyboard kapan saja untuk menampilkan kembali.', opsiTutup);
     return;
   }
 
-  const balasan = formatBalasanTelegramCepat_(chatId, cmd, arg);
+  // Perintah input khusus Admin
+  if (['/input', '/bayar', '/masuk', '/keluar', '/wiz_bayar', '/wiz_masuk', '/wiz_keluar'].indexOf(cmdFinal) !== -1) {
+    let balasanAdm = '';
+    const opsiAdm = Object.assign({}, opsiDasar);
+    try {
+      const resAdm = prosesPerintahAdminTg_(cmdFinal, arg, msg.from, chatId, isGrup);
+      if (resAdm) {
+        balasanAdm = resAdm.teks;
+        if (resAdm.replyMarkup) opsiAdm.replyMarkup = resAdm.replyMarkup;
+        else if (!isGrup) opsiAdm.replyMarkup = buatReplyKeyboardTg_(false, false, isAdmin);
+      }
+    } catch (err) {
+      balasanAdm = '⚠️ Gagal mencatat transaksi: ' + escHtmlTg_(err && err.message ? err.message : 'Periksa kembali format input Anda.');
+    }
+    if (balasanAdm) {
+      const res = kirimTelegram_(chatId, balasanAdm, opsiAdm);
+      try {
+        CacheService.getScriptCache().put('TG_LAST_LOG',
+          teksTanggal_(new Date()) + ' | ' + cmdFinal + ' | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)), 21600);
+      } catch (err) { /* abaikan */ }
+    }
+    return;
+  }
+
+  const balasan = formatBalasanTelegramCepat_(chatId, cmdFinal, arg, msg.from);
   if (balasan) {
-    const opsi = {};
-    if (msg.message_id) opsi.replyTo = msg.message_id;
-    if (msg.message_thread_id) opsi.threadId = msg.message_thread_id;
-    if (cmd === '/keyboard') {
-      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, true);
-    } else if (!isGrup || cmd === '/menu' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/saldo' || cmd === '/belumlunas') {
-      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, false);
+    const opsi = Object.assign({}, opsiDasar);
+    if (cmdFinal === '/keyboard') {
+      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, true, isAdmin);
+    } else if (!isGrup || ['/menu', '/start', '/bantuan', '/help', '/saldo', '/belumlunas', '/tunggakan', '/laporan'].indexOf(cmdFinal) !== -1) {
+      opsi.replyMarkup = buatReplyKeyboardTg_(isGrup, false, isAdmin);
     }
     const res = kirimTelegram_(chatId, balasan, opsi);
     try {
       CacheService.getScriptCache().put('TG_LAST_LOG',
-        teksTanggal_(new Date()) + ' | ' + cmd + ' | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)), 21600);
+        teksTanggal_(new Date()) + ' | ' + cmdFinal + ' | chat ' + chatId + ' | ' + (res.ok ? 'OK' : ('GAGAL: ' + res.pesan)), 21600);
     } catch (err) { /* abaikan */ }
   }
 }
@@ -625,12 +1216,13 @@ function versiDataKas_() {
   return [v[SHEETS.TRANSAKSI.nama], v[SHEETS.IURAN.nama], v[SHEETS.SISWA.nama], v[SHEETS.KATEGORI.nama]].join('|');
 }
 
-function formatBalasanTelegramCepat_(chatId, cmd, arg) {
+function formatBalasanTelegramCepat_(chatId, cmd, arg, from) {
   if (cmd === '/id' || cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu' || cmd === '/keyboard') {
-    return formatBalasanTelegram_(chatId, cmd, arg);
+    return formatBalasanTelegram_(chatId, cmd, arg, from);
   }
   const cache = CacheService.getScriptCache();
-  const kunci = 'TG_RPL_' + cmd + '_' + ((cmd === '/cek' || cmd === '/belumlunas') ? String(arg || 'all').trim().toLowerCase().slice(0, 40) : 'all');
+  const butuhArg = ['/cek', '/belumlunas', '/tunggakan', '/pemasukan', '/pengeluaran', '/laporan'].indexOf(cmd) !== -1;
+  const kunci = 'TG_RPL_' + cmd + '_' + (butuhArg ? String(arg || 'all').trim().toLowerCase().slice(0, 40) : 'all');
   const versi = versiDataKas_();
   const tersimpan = cache.get(kunci);
   if (tersimpan) {
@@ -639,33 +1231,183 @@ function formatBalasanTelegramCepat_(chatId, cmd, arg) {
       if (o && o.v === versi && o.t) return o.t;
     } catch (e) { /* abaikan */ }
   }
-  const teks = formatBalasanTelegram_(chatId, cmd, arg);
+  const teks = formatBalasanTelegram_(chatId, cmd, arg, from);
   if (teks) {
     try { cache.put(kunci, JSON.stringify({ v: versi, t: teks }), 300); } catch (e) { /* abaikan */ }
   }
   return teks;
 }
 
-function formatBalasanTelegram_(chatId, cmd, arg) {
+function formatTunggakanTg_(arg) {
+  const judul = escHtmlTg_(CONFIG_APP.judul);
+  const raw = String(arg || '').trim();
+  const sesiBot = { id: 'BOT', role: 'Guru' };
+  const peng = bacaPengaturan_();
+  let opsi = { mode: 'seluruh', status: 'belum' };
+  if (/^\d{4}-(0[1-9]|1[0-2])-M[1-5]$/i.test(raw)) {
+    opsi = { mode: 'mingguan', periode: raw.toUpperCase(), status: 'belum' };
+  } else if (/^M[1-5]$/i.test(raw)) {
+    opsi = { mode: 'mingguan', periode: peng.bulanAktif + '-' + raw.toUpperCase(), status: 'belum' };
+  } else if (/^\d{4}-(0[1-9]|1[0-2])$/.test(raw)) {
+    opsi = { mode: 'bulanan', bulan: raw, status: 'belum' };
+  } else if (raw) {
+    opsi = { mode: 'seluruh', q: raw, status: 'semua' };
+  }
+  const r = cekTunggakanLengkap_(sesiBot, opsi);
+  if (opsi.q) {
+    if (!r.daftar.length) return 'Data siswa "<b>' + escHtmlTg_(raw) + '</b>" tidak ditemukan.';
+    const baris = ['<b>' + judul + ' — Cek Tunggakan Siswa</b>', 'Periode: <b>' + escHtmlTg_(r.labelPeriode) + '</b>', ''];
+    r.daftar.slice(0, 10).forEach(x => {
+      if (x.TotalNominal === 0) {
+        baris.push('✅ <b>' + escHtmlTg_(x.NamaSiswa) + '</b> (' + escHtmlTg_(x.Kelas) + ') — <b>Lunas penuh</b>');
+      } else {
+        baris.push('⚠️ <b>' + escHtmlTg_(x.NamaSiswa) + '</b> (' + escHtmlTg_(x.Kelas) + ')' +
+          '\n   Belum bayar: ' + escHtmlTg_(x.LabelPeriodeBelum) +
+          '\n   Jumlah tunggakan: <b>' + x.JumlahTunggakan + ' minggu</b> · Total: <b>' + escHtmlTg_(formatRupiahServer_(x.TotalNominal)) + '</b>');
+      }
+    });
+    return baris.join('\n');
+  }
+  if (!r.daftar.length) {
+    return '<b>' + judul + ' — Info Tunggakan Kas</b>\nPeriode: <b>' + escHtmlTg_(r.labelPeriode) + '</b>\nSemua siswa aktif (' + r.totalSiswa + ' siswa) sudah <b>Lunas Penuh</b>!';
+  }
+  const baris = [
+    '<b>' + judul + ' — Info Tunggakan Kas</b>',
+    'Periode: <b>' + escHtmlTg_(r.labelPeriode) + '</b> · ' + escHtmlTg_(formatRupiahServer_(r.kewajibanPerMinggu)) + '/minggu',
+    'Belum lunas: <b>' + r.jmlBelumLunas + ' / ' + r.totalSiswa + ' siswa</b> (' + r.totalMingguBelum + ' tunggakan)',
+    ''
+  ];
+  r.daftar.slice(0, 30).forEach((x, i) => {
+    baris.push((i + 1) + '. <b>' + escHtmlTg_(x.NamaSiswa) + '</b> (' + escHtmlTg_(x.Kelas) + ') — ' +
+      escHtmlTg_(x.LabelPeriodeBelum) + ' · <b>' + x.JumlahTunggakan + ' mgg</b> · <b>' + escHtmlTg_(formatRupiahServer_(x.TotalNominal)) + '</b>');
+  });
+  if (r.daftar.length > 30) baris.push('... dan ' + (r.daftar.length - 30) + ' siswa lainnya.');
+  baris.push(
+    '',
+    'Total tunggakan: <b>' + escHtmlTg_(formatRupiahServer_(r.totalTunggakanSemua)) + '</b>',
+    '<i>Filter cepat: /tunggakan ' + escHtmlTg_(peng.bulanAktif) + ' · /tunggakan M3 · /tunggakan NamaSiswa</i>'
+  );
+  return baris.join('\n');
+}
+
+function formatArusKasTg_(jenis, arg) {
+  const judul = escHtmlTg_(CONFIG_APP.judul);
+  const peng = bacaPengaturan_();
+  const bln = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(arg || '').trim()) ? String(arg).trim() : peng.bulanAktif;
+  const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
+  const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
+  const daftar = bacaTabel_(SHEETS.TRANSAKSI, true).filter(t =>
+    String(t.Jenis) === jenis && normTanggal_(t.Tanggal).slice(0, 7) === bln
+  );
+  const total = daftar.reduce((a, t) => a + (Number(t.Nominal) || 0), 0);
+  const ikon = jenis === 'Pemasukan' ? '📈' : '📉';
+  const baris = [
+    ikon + ' <b>' + judul + ' — ' + jenis + ' (' + escHtmlTg_(namaBulanSingkat_(bln)) + ')</b>',
+    'Total ' + jenis + ': <b>' + escHtmlTg_(formatRupiahServer_(total)) + '</b> (' + daftar.length + ' transaksi)',
+    ''
+  ];
+  if (!daftar.length) {
+    baris.push('<i>Belum ada data ' + jenis.toLowerCase() + ' pada bulan ini.</i>');
+    return baris.join('\n');
+  }
+  daftar.slice(-10).reverse().forEach((t, i) => {
+    const kat = petaKat[t.ID_Kategori] || '-';
+    const penc = namaPencatatDariId_(t.DicatatOleh, petaUser);
+    baris.push((i + 1) + '. <b>' + escHtmlTg_(normTanggal_(t.Tanggal)) + '</b> | <b>' + escHtmlTg_(formatRupiahServer_(t.Nominal)) + '</b>' +
+      '\n   ' + escHtmlTg_(kat) + ' — ' + escHtmlTg_(String(t.Keterangan || '').slice(0, 65)) +
+      '\n   <i>Oleh: ' + escHtmlTg_(penc) + '</i>');
+  });
+  return baris.join('\n');
+}
+
+function formatLaporanTg_(arg) {
+  const judul = escHtmlTg_(CONFIG_APP.judul);
+  const peng = bacaPengaturan_();
+  const bln = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(arg || '').trim()) ? String(arg).trim() : peng.bulanAktif;
+  const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
+  const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, true);
+  const batasAwal = bln + '-01', batasAkhir = bln + '-31';
+  let saldoSebelum = peng.saldoAwal, totalMasuk = 0, totalKeluar = 0;
+  const perKat = {};
+  semuaTrx.forEach(t => {
+    const tgl = normTanggal_(t.Tanggal);
+    const nom = Number(t.Nominal) || 0;
+    if (tgl < batasAwal) {
+      saldoSebelum += String(t.Jenis) === 'Pemasukan' ? nom : -nom;
+    } else if (tgl >= batasAwal && tgl <= batasAkhir) {
+      if (String(t.Jenis) === 'Pemasukan') totalMasuk += nom; else totalKeluar += nom;
+      const k = t.Jenis + '|' + (petaKat[t.ID_Kategori] || 'Lainnya');
+      if (!perKat[k]) perKat[k] = { jenis: t.Jenis, nama: petaKat[t.ID_Kategori] || 'Lainnya', total: 0 };
+      perKat[k].total += nom;
+    }
+  });
+  const saldoAkhir = saldoSebelum + totalMasuk - totalKeluar;
+  const sesiBot = { id: 'BOT', role: 'Guru' };
+  const tMinggu = cekTunggakanLengkap_(sesiBot, { mode: 'mingguan', periode: peng.periodeAktif, status: 'semua' });
+  const tBulan = cekTunggakanLengkap_(sesiBot, { mode: 'bulanan', bulan: bln, status: 'semua' });
+  const tSemua = cekTunggakanLengkap_(sesiBot, { mode: 'seluruh', status: 'semua' });
+
+  const baris = [
+    '📑 <b>' + judul + ' — Laporan Keuangan (' + escHtmlTg_(namaBulanSingkat_(bln)) + ')</b>',
+    '',
+    'Saldo Awal Bulan: ' + escHtmlTg_(formatRupiahServer_(saldoSebelum)),
+    'Total Pemasukan: <b>+' + escHtmlTg_(formatRupiahServer_(totalMasuk)) + '</b>',
+    'Total Pengeluaran: <b>-' + escHtmlTg_(formatRupiahServer_(totalKeluar)) + '</b>',
+    'Saldo Akhir: <b>' + escHtmlTg_(formatRupiahServer_(saldoAkhir)) + '</b>',
+    '',
+    '<b>Status Pembayaran Siswa (' + escHtmlTg_(namaBulanSingkat_(bln)) + '):</b>',
+    '• Lunas penuh: <b>' + tBulan.jmlLunas + ' siswa</b> · Belum lunas: <b>' + tBulan.jmlBelumLunas + ' siswa</b>',
+    '• Tunggakan Minggu Ini (' + escHtmlTg_(peng.periodeAktif) + '): <b>' + escHtmlTg_(formatRupiahServer_(tMinggu.totalTunggakanSemua)) + '</b>',
+    '• Tunggakan Bulan Ini: <b>' + escHtmlTg_(formatRupiahServer_(tBulan.totalTunggakanSemua)) + '</b>',
+    '• Total Tunggakan Keseluruhan (' + escHtmlTg_(tSemua.labelPeriode) + '): <b>' + escHtmlTg_(formatRupiahServer_(tSemua.totalTunggakanSemua)) + '</b>'
+  ];
+  const daftarKat = Object.values(perKat).sort((a, b) => b.total - a.total).slice(0, 6);
+  if (daftarKat.length) {
+    baris.push('', '<b>Ringkasan per Kategori:</b>');
+    daftarKat.forEach(k => {
+      baris.push('• ' + (k.jenis === 'Pemasukan' ? '+' : '-') + escHtmlTg_(formatRupiahServer_(k.total)) + ' (' + escHtmlTg_(k.nama) + ')');
+    });
+  }
+  baris.push('', '<i>Unduh PDF atau Excel lengkap melalui menu Laporan di Aplikasi Kas.</i>');
+  return baris.join('\n');
+}
+
+function formatBalasanTelegram_(chatId, cmd, arg, from) {
   const judul = escHtmlTg_(CONFIG_APP.judul);
   if (cmd === '/start' || cmd === '/bantuan' || cmd === '/help' || cmd === '/menu' || cmd === '/keyboard') {
     return [
-      '<b>' + judul + ' — Bot Info Kas</b>',
+      '<b>' + judul + ' — Bot Info & Input Kas</b>',
       'Pilih tombol cepat di bawah atau ketik perintah berikut:',
       '',
+      '<b>Informasi Kas (Semua Anggota):</b>',
       '/saldo — Cek saldo kas & status kas saat ini',
+      '/tunggakan — Cek tunggakan semua periode (bisa tambah bulan/minggu/nama)',
+      '/cek <i>NIS/Nama</i> — Cek status & riwayat bayar siswa',
+      '/pemasukan — Ringkasan & daftar pemasukan bulan ini',
+      '/pengeluaran — Ringkasan & daftar pengeluaran bulan ini',
       '/riwayat — Lihat 10 transaksi kas terbaru',
+      '/laporan — Laporan keuangan & rekap lunas/belum lunas',
       '/rekap — Ringkasan rekap kas minggu & bulan ini',
-      '/belumlunas — Info tunggakan penuh Minggu 1–4 & total belum lunas',
-      '/cek <i>NIS atau Nama</i> — Cek status & riwayat bayar siswa',
-      'Contoh: <code>/cek 2026001</code> atau <code>/cek Rafano</code>',
-      '/keyboard — Tampilkan tombol keyboard cepat',
-      '/id — Tampilkan Chat ID grup/chat ini'
+      '',
+      '<b>Khusus Admin (Terdaftar):</b>',
+      '/input — Menu interaktif catat bayar/pemasukan/pengeluaran',
+      '/bayar <i>Nama | Nominal | Periode</i> — Catat bayar siswa',
+      '/masuk <i>Nominal | Kategori | Ket</i> — Catat pemasukan',
+      '/keluar <i>Nominal | Kategori | Ket</i> — Catat pengeluaran',
+      '',
+      '/keyboard — Tampilkan tombol cepat · /id — Lihat Chat ID & User ID'
     ].join('\n');
   }
 
   if (cmd === '/id') {
-    return 'Chat ID ruangan ini: <code>' + escHtmlTg_(chatId) + '</code>\nSalin angka tersebut ke menu <b>Backup & Pengaturan → Chat ID Grup / Pemantau</b>.';
+    const uid = from && from.id !== undefined ? String(from.id) : '-';
+    return [
+      'Chat ID ruangan ini: <code>' + escHtmlTg_(chatId) + '</code>',
+      'User ID Telegram Anda: <code>' + escHtmlTg_(uid) + '</code>',
+      '',
+      '• Salin <b>Chat ID</b> ke <i>Pengaturan Kas Kelas → Chat ID Grup / Pemantau</i>.',
+      '• Salin <b>User ID</b> ke <i>Pengaturan Kas Kelas → User ID Admin Telegram</i> agar bisa input transaksi lewat Telegram.'
+    ].join('\n');
   }
 
   if (cmd === '/saldo') {
@@ -687,17 +1429,31 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
 
   if (cmd === '/riwayat') {
     const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
+    const petaUser = petaNama_(SHEETS.PENGGUNA, 'NamaLengkap');
     const terbaru = bacaTerbaru_(SHEETS.TRANSAKSI, 10);
     if (!terbaru.length) return '<b>' + judul + ' — Riwayat Kas</b>\nBelum ada transaksi kas yang tercatat.';
     const baris = ['<b>' + judul + ' — Riwayat 10 Transaksi Terbaru</b>', ''];
     terbaru.forEach((t, i) => {
       const tanda = String(t.Jenis) === 'Pemasukan' ? '+' : '-';
       const kat = petaKat[t.ID_Kategori] || '-';
+      const penc = namaPencatatDariId_(t.DicatatOleh, petaUser);
       baris.push((i + 1) + '. <b>' + escHtmlTg_(normTanggal_(t.Tanggal)) + '</b> | ' + tanda + escHtmlTg_(formatRupiahServer_(t.Nominal)) +
-        '\n   ' + escHtmlTg_(kat) + ' — ' + escHtmlTg_(String(t.Keterangan || '').slice(0, 70)) +
-        '\n   <i>Saldo: ' + escHtmlTg_(formatRupiahServer_(t.SaldoSetelah)) + '</i>');
+        '\n   ' + escHtmlTg_(kat) + ' — ' + escHtmlTg_(String(t.Keterangan || '').slice(0, 65)) +
+        '\n   <i>Saldo: ' + escHtmlTg_(formatRupiahServer_(t.SaldoSetelah)) + ' · Oleh: ' + escHtmlTg_(penc) + '</i>');
     });
     return baris.join('\n');
+  }
+
+  if (cmd === '/pemasukan') {
+    return formatArusKasTg_('Pemasukan', arg);
+  }
+
+  if (cmd === '/pengeluaran') {
+    return formatArusKasTg_('Pengeluaran', arg);
+  }
+
+  if (cmd === '/laporan') {
+    return formatLaporanTg_(arg);
   }
 
   if (cmd === '/rekap') {
@@ -731,8 +1487,8 @@ function formatBalasanTelegram_(chatId, cmd, arg) {
     ].join('\n');
   }
 
-  if (cmd === '/belumlunas') {
-    return formatPesanTunggakanBulan_(arg);
+  if (cmd === '/belumlunas' || cmd === '/tunggakan') {
+    return formatTunggakanTg_(arg);
   }
 
   if (cmd === '/cek') {

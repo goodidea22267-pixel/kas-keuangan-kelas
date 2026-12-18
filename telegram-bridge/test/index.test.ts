@@ -189,4 +189,19 @@ describe("kas-telegram-bridge", () => {
 		expect(result.shouldForward).toBe(true);
 		expect(result.reason).toBe("reply_keyboard");
 	});
+
+	it("meneruskan tombol Reply Keyboard baru (Laporan, Pemasukan, Input Admin) ke GAS", () => {
+		for (const label of ["⚠️ Tunggakan", "📈 Pemasukan", "📉 Pengeluaran", "📑 Laporan Kas", "➕ Input Admin"]) {
+			const result = inspectTelegramUpdate({
+				update_id: 603,
+				message: {
+					chat: { id: -1005624099404, type: "supergroup" },
+					from: { is_bot: false, username: "admin1" },
+					text: label,
+				},
+			});
+			expect(result.shouldForward).toBe(true);
+			expect(result.reason).toBe("reply_keyboard");
+		}
+	});
 });

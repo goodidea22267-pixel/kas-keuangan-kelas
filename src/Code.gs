@@ -251,7 +251,7 @@ function doPost(e) {
   try {
     const izin = [
       'login', 'keluar', 'cekVersi', 'muatAwal', 'gantiPasswordSaya', 'cekUnik',
-      'daftarIuran', 'simpanIuran', 'hapusIuran', 'rekapIuranSiswa', 'detailKuitansi',
+      'daftarIuran', 'simpanIuran', 'simpanIuranMulti', 'hapusIuran', 'rekapIuranSiswa', 'cekTunggakanLengkap', 'detailKuitansi',
       'daftarTransaksi', 'simpanTransaksi', 'hapusTransaksi', 'ringkasanDashboard', 'laporanKas',
       'daftarSiswa', 'simpanSiswa', 'hapusSiswa', 'daftarKategori', 'simpanKategori', 'hapusKategori',
       'daftarAuditLog', 'daftarBackup', 'buatBackupManual', 'simpanPengaturan',

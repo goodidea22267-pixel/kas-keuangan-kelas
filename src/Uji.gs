@@ -332,8 +332,11 @@ function ujiTelegram_(t) {
     const b5 = formatBalasanTelegram_('12345', '/belumlunas', '');
     return b1.indexOf('Saldo Kas Saat Ini') !== -1 && b2.indexOf('Riwayat') !== -1 && b3.indexOf('Minggu 1–4') !== -1 && b4.indexOf('/cek') !== -1 && b5.indexOf('Minggu 1–4') !== -1;
   });
-  t.cek('Notifikasi Telegram: ringkasRentangMinggu_ format rentang M1–M4 tepat', () =>
-    ringkasRentangMinggu_([3, 4]) === 'Minggu 3–4' && ringkasRentangMinggu_([1, 2, 3, 4]) === 'Minggu 1–4' && ringkasRentangMinggu_([1, 3, 4]) === 'Minggu 1, 3–4');
+  t.cek('Notifikasi Telegram: ringkasRentangMinggu_ & daftarBulanDipantau_ lintas bulan tepat', () => {
+    const bln = daftarBulanDipantau_({ bulanMulaiKas: '2026-10', bulanAktif: '2026-12' }, [], null);
+    return ringkasRentangMinggu_([3, 4]) === 'Minggu 3–4' && ringkasRentangMinggu_([1, 2, 3, 4]) === 'Minggu 1–4' &&
+      ringkasRentangMinggu_([1, 3, 4]) === 'Minggu 1, 3–4' && bln.join(',') === '2026-10,2026-11,2026-12';
+  });
   t.cek('Notifikasi Telegram: Reply Keyboard & Inline Menu aman untuk chat pribadi & grup', () => {
     const kbPribadi = buatReplyKeyboardTg_(false, false);
     const kbGrup = buatReplyKeyboardTg_(true, false);

@@ -358,20 +358,17 @@ function renderBackup(st, dariLokal) {
   const grid = $('grid-kartu-backup');
   const tb = $('tbody-backup');
   if (!st.data.length) {
-    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada riwayat backup.'));
+    grid.replaceChildren(el('div', { class: 'kosong' }, 'Belum ada riwayat backup.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada riwayat backup.')));
     return;
   }
-  grid.replaceChildren(...st.data.map(o => el('article', { class: 'kartu-siswa-m2' },
-    el('div', { class: 'ks-pita ks-pita-lunas' }, (o.Jenis || 'Backup') + ' · ' + (o.Waktu || '-')),
-    el('div', { class: 'ks-isi' },
-      el('div', { class: 'ks-badges' }, el('span', { class: 'badge badge-sukses' }, o.Jenis || 'Backup'), el('span', { class: 'badge' }, 'Google Drive')),
-      el('div', { class: 'ks-profil' },
-        el('span', { class: 'ks-avatar' }, 'BK'),
-        el('div', { class: 'ks-info' },
-          el('div', { class: 'ks-nama' }, o.NamaFile || 'Backup Kas'),
-          el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPengguna || 'Sistem')))),
-      el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailBackup(o) }, 'Lihat Detail')))));
+  grid.replaceChildren(...st.data.map(o => el('button', { type: 'button', class: 'baris-user-pill', onclick: () => bukaDetailBackup(o) },
+    el('div', { class: 'baris-user-kiri' },
+      el('span', { class: 'baris-user-avatar' }, 'BK'),
+      el('div', {},
+        el('div', { class: 'baris-user-nama' }, o.NamaFile || 'Backup Kas'),
+        el('div', { class: 'baris-user-sub' }, (o.Jenis || 'Backup') + ' · ' + (o.Waktu || '-') + ' · ' + (o.NamaPengguna || 'Sistem')))),
+    el('span', { class: 'badge badge-sukses' }, 'Drive'))));
 }
 
 function bukaDetailBackup(o) {
@@ -397,10 +394,25 @@ function bukaDetailBackup(o) {
 }
 
 function isiFormPengaturan() {
-  $('set-saldo-awal').value = pengaturanApp.saldoAwal;
-  $('set-kewajiban-iuran').value = pengaturanApp.kewajibanIuran;
-  $('set-batas-saldo').value = pengaturanApp.batasSaldoMin;
-  $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
+  const p = pengaturanApp || {};
+  $('set-nama-kelas').value = p.namaKelas || '';
+  $('set-wali-kelas').value = p.waliKelas || '';
+  $('set-saldo-awal').value = p.saldoAwal || 0;
+  $('set-kewajiban-iuran').value = p.kewajibanIuran || 5000;
+  $('set-batas-saldo').value = p.batasSaldoMin || 50000;
+  $('set-iuran-tambahan').value = p.nominalIuranTambahan || 10000;
+  $('set-bulan-mulai').value = p.bulanMulaiKas || '';
+
+  const kls = p.namaKelas || 'Kas keuangan kelas';
+  const per = p.periodeAktif ? labelPeriode(p.periodeAktif) : (p.bulanAktif || '-');
+  $('set-sub-identitas').textContent = kls + ' · ' + per;
+  $('set-banner-target').textContent = 'Target Iuran Mingguan: ' + rupiah(p.kewajibanIuran || 5000) + ' / siswa';
+  $('kv-nama-kelas').textContent = p.namaKelas || 'Belum diisi';
+  $('kv-wali-kelas').textContent = p.waliKelas || 'Belum diisi';
+  $('kv-nominal-mgg').textContent = rupiah(p.kewajibanIuran || 5000);
+  $('kv-saldo-batas').textContent = rupiah(p.saldoAwal || 0) + ' · Min ' + rupiah(p.batasSaldoMin || 50000);
+  $('kv-bulan-mulai').textContent = p.bulanMulaiKas || 'Otomatis (semua bulan tercatat)';
+  $('kv-periode-aktif').textContent = per;
 }
 
 function isiFormTg() {
@@ -413,37 +425,58 @@ function isiFormTg() {
   $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
   $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
   $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
+  const kvAktif = $('kv-tg-aktif');
+  kvAktif.textContent = tgApp.aktif ? 'Aktif' : 'Nonaktif';
+  kvAktif.className = 'badge ' + (tgApp.aktif ? 'badge-sukses' : '');
   const st = $('tg-status-token');
-  st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
+  st.textContent = tgApp.tokenTersimpan ? 'Tersimpan' : 'Belum diisi';
   st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
   const wh = $('tg-status-webhook');
-  wh.textContent = tgApp.webhookAktif ? (tgApp.relayUrl ? 'Bot Tanya: Instan (CF)' : 'Bot Tanya: Aktif') : 'Bot Tanya: Nonaktif';
+  wh.textContent = tgApp.webhookAktif ? (tgApp.relayUrl ? 'Aktif (CF 1–3 dtk)' : 'Aktif (Polling)') : 'Nonaktif';
   wh.className = 'badge ' + (tgApp.webhookAktif ? 'badge-sukses' : '');
   $('btn-webhook-tg').textContent = tgApp.webhookAktif ? 'Matikan Bot Tanya Kas' : 'Aktifkan Bot Tanya Kas';
 }
 
 function renderPengguna(st, dariLokal) {
-  const saring = filterRolePengguna ? st.data.filter(o => String(o.Role || '') === filterRolePengguna) : st.data;
-  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + saring.length.toLocaleString('id-ID') + ' akun' + (filterRolePengguna ? ' (' + filterRolePengguna + ')' : ' dari ' + st.total.toLocaleString('id-ID'));
+  const semua = st.data || [];
+  let jAktif = 0, jNon = 0;
+  const perRole = { Admin: 0, Bendahara: 0, Guru: 0, Siswa: 0 };
+  let adminUtama = '';
+  semua.forEach(o => {
+    const aktif = String(o.Status || 'Aktif') === 'Aktif';
+    if (aktif) jAktif++; else jNon++;
+    if (Object.prototype.hasOwnProperty.call(perRole, o.Role)) perRole[o.Role]++;
+    if (!adminUtama && o.Role === 'Admin' && aktif) adminUtama = o.NamaLengkap || o.Username;
+  });
+  $('pengguna-sub-ringkas').textContent = jAktif + ' Akun Aktif · ' + jNon + ' Nonaktif';
+  $('pengguna-banner-admin').textContent = 'Admin Utama: ' + (adminUtama || 'Administrator');
+  $('jml-role-admin').textContent = perRole.Admin + ' akun';
+  $('jml-role-bendahara').textContent = perRole.Bendahara + ' akun';
+  $('jml-role-guru').textContent = perRole.Guru + ' akun';
+  $('jml-role-siswa').textContent = perRole.Siswa + ' akun';
+
+  const saring = filterRolePengguna ? semua.filter(o => String(o.Role || '') === filterRolePengguna) : semua;
+  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + saring.length.toLocaleString('id-ID') + ' akun' + (filterRolePengguna ? ' (' + filterRolePengguna + ')' : '');
   const grid = $('grid-kartu-pengguna');
   const tb = $('tbody-pengguna');
   if (!saring.length) {
-    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada akun pengguna yang cocok.'));
+    grid.replaceChildren(el('div', { class: 'kosong' }, 'Belum ada akun pengguna yang cocok.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada akun pengguna.')));
     return;
   }
   grid.replaceChildren(...saring.map(o => {
     const aktif = String(o.Status || 'Aktif') === 'Aktif';
-    return el('article', { class: 'kartu-siswa-m2' },
-      el('div', { class: aktif ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-nonaktif' }, 'Peran: ' + (o.Role || '-') + ' · ' + (aktif ? 'Akun Aktif' : 'Nonaktif')),
-      el('div', { class: 'ks-isi' },
-        el('div', { class: 'ks-badges' }, badgeStatus(o.Status), el('span', { class: 'badge' }, o.Role || '-')),
-        el('div', { class: 'ks-profil' },
-          el('span', { class: 'ks-avatar' + (!aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaLengkap || o.Username)),
-          el('div', { class: 'ks-info' },
-            el('div', { class: 'ks-nama' }, o.NamaLengkap || '-'),
-            el('div', { class: 'ks-meta' }, '@' + (o.Username || '-')))),
-        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailPengguna(o) }, 'Lihat Detail')));
+    const isAdmin = o.Role === 'Admin';
+    const bersama = String(o.Username || '').toLowerCase() === 'gurusiswa';
+    const avCls = 'baris-user-avatar' + (!aktif ? ' abu' : (isAdmin ? ' admin' : ''));
+    const subRole = bersama ? 'Guru & Siswa · Lihat Semua' : ((o.Role || '-') + ' · @' + (o.Username || '-'));
+    return el('button', { type: 'button', class: 'baris-user-pill', onclick: () => bukaDetailPengguna(o) },
+      el('div', { class: 'baris-user-kiri' },
+        el('span', { class: avCls }, bersama ? 'GS' : inisialNama(o.NamaLengkap || o.Username)),
+        el('div', {},
+          el('div', { class: 'baris-user-nama' }, o.NamaLengkap || '-'),
+          el('div', { class: 'baris-user-sub' }, subRole))),
+      badgeStatus(o.Status));
   }));
 }
 
@@ -682,6 +715,28 @@ function inisialisasiMaster() {
   $('btn-akun-bersama').addEventListener('click', bukaFormAkunBersama);
   $('btn-tambah-pengguna').addEventListener('click', () => bukaFormPengguna());
 
+  const toggleEditKas = () => {
+    const p = $('panel-edit-pengaturan');
+    const tutup = p.classList.toggle('disembunyikan');
+    $('btn-ubah-nominal-kas').textContent = tutup ? 'Ubah' : 'Tutup';
+  };
+  $('btn-ubah-nominal-kas').addEventListener('click', toggleEditKas);
+  $('btn-toggle-edit-kas').addEventListener('click', toggleEditKas);
+  $('btn-ubah-tg').addEventListener('click', () => {
+    const p = $('panel-edit-tg');
+    const tutup = p.classList.toggle('disembunyikan');
+    $('btn-ubah-tg').textContent = tutup ? 'Atur Bot' : 'Tutup';
+  });
+  $('btn-simpan-pengaturan-bawah').addEventListener('click', () => {
+    const p = $('panel-edit-pengaturan');
+    if (p.classList.contains('disembunyikan')) {
+      toggleEditKas();
+      p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    $('form-pengaturan').requestSubmit();
+  });
+
   pasangValidasi($('form-pengaturan'), '');
   $('form-pengaturan').addEventListener('submit', async e => {
     e.preventDefault();
@@ -690,10 +745,13 @@ function inisialisasiMaster() {
     const res = await denganLoading($('btn-simpan-pengaturan'), 'Menyimpan…', () => panggil('simpanPengaturan', token, d));
     if (res) {
       pengaturanApp = res;
+      isiFormPengaturan();
+      $('panel-edit-pengaturan').classList.add('disembunyikan');
+      $('btn-ubah-nominal-kas').textContent = 'Ubah';
       sudahDimuat.dashboard = false;
       sudahDimuat.transaksi = false;
       sudahDimuat.iuran = false;
-      toast('Pengaturan disimpan, saldo & status iuran diperbarui otomatis.', 'sukses');
+      toast('Pengaturan disimpan, saldo & tunggakan lintas bulan diperbarui otomatis.', 'sukses');
     }
   });
 

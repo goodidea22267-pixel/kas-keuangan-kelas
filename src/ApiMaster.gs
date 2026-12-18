@@ -304,24 +304,34 @@ function buatBackupManual(token) {
 function simpanPengaturan(token, input) {
   return respon_(() => {
     const sesi = cekSesi_(token, ['Admin']);
+    const lama = bacaPengaturan_();
     const saldoAwal = angka_(input && input.saldoAwal, 'Saldo Awal', 0, 1e12, true);
     const kewajibanIuran = angka_(input && input.kewajibanIuran, 'Kewajiban Kas Mingguan', 1, 1e9, true);
-    const batasSaldoMin = angka_(input && input.batasSaldoMin !== undefined ? input.batasSaldoMin : bacaPengaturan_().batasSaldoMin, 'Batas Saldo Minimum', 0, 1e12, true);
-    const nominalIuranTambahan = angka_(input && input.nominalIuranTambahan !== undefined ? input.nominalIuranTambahan : bacaPengaturan_().nominalIuranTambahan, 'Nominal Iuran Tambahan', 1, 1e9, true);
+    const batasSaldoMin = angka_(input && input.batasSaldoMin !== undefined ? input.batasSaldoMin : lama.batasSaldoMin, 'Batas Saldo Minimum', 0, 1e12, true);
+    const nominalIuranTambahan = angka_(input && input.nominalIuranTambahan !== undefined ? input.nominalIuranTambahan : lama.nominalIuranTambahan, 'Nominal Iuran Tambahan', 1, 1e9, true);
+    const bulanMulaiKas = input && input.bulanMulaiKas !== undefined ? teksOpsional_(input.bulanMulaiKas, 'Bulan Mulai Pantau', 10) : lama.bulanMulaiKas;
+    if (bulanMulaiKas && !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulanMulaiKas)) {
+      throw new Error('Bulan Mulai Pantau harus berformat YYYY-MM (contoh 2026-10) atau kosongkan.');
+    }
+    const namaKelas = input && input.namaKelas !== undefined ? teksOpsional_(input.namaKelas, 'Nama Kelas', 60) : lama.namaKelas;
+    const waliKelas = input && input.waliKelas !== undefined ? teksOpsional_(input.waliKelas, 'Wali Kelas', 100) : lama.waliKelas;
     return denganKunci_(() => {
-      const lama = bacaPengaturan_();
       const props = PropertiesService.getScriptProperties();
       props.setProperty('SALDO_AWAL', String(saldoAwal));
       props.setProperty('KEWAJIBAN_IURAN', String(kewajibanIuran));
       props.setProperty('BATAS_SALDO_MIN', String(batasSaldoMin));
       props.setProperty('IURAN_TAMBAHAN', String(nominalIuranTambahan));
+      props.setProperty('BULAN_MULAI_KAS', bulanMulaiKas);
+      props.setProperty('NAMA_KELAS', namaKelas);
+      props.setProperty('WALI_KELAS', waliKelas);
       const saldoBaru = hitungUlangSaldo_();
       hitungUlangStatusIuran_(null, null);
       catatAudit_(sesi, 'UBAH', 'Pengaturan', 'CONFIG',
         'Saldo Awal: ' + lama.saldoAwal + ' -> ' + saldoAwal +
         '; Kas Mingguan: ' + lama.kewajibanIuran + ' -> ' + kewajibanIuran +
         '; Batas Min: ' + lama.batasSaldoMin + ' -> ' + batasSaldoMin +
-        '; Iuran Tambahan: ' + lama.nominalIuranTambahan + ' -> ' + nominalIuranTambahan);
+        '; Iuran Tambahan: ' + lama.nominalIuranTambahan + ' -> ' + nominalIuranTambahan +
+        (bulanMulaiKas ? ('; Pantau Mulai: ' + bulanMulaiKas) : ''));
       const baru = bacaPengaturan_();
       if (saldoBaru < baru.batasSaldoMin) notifTgKasKurang_(saldoBaru, baru);
       return baru;

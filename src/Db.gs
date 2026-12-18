@@ -289,6 +289,9 @@ function bacaPengaturan_() {
     kewajibanIuran: Number(props.getProperty('KEWAJIBAN_IURAN') || 5000),
     batasSaldoMin: Number(props.getProperty('BATAS_SALDO_MIN') || 50000),
     nominalIuranTambahan: Number(props.getProperty('IURAN_TAMBAHAN') || 10000),
+    bulanMulaiKas: String(props.getProperty('BULAN_MULAI_KAS') || '').trim(),
+    namaKelas: String(props.getProperty('NAMA_KELAS') || '').trim(),
+    waliKelas: String(props.getProperty('WALI_KELAS') || '').trim(),
     bulanAktif: hari.slice(0, 7),
     periodeAktif: periodeMingguDariTanggal_(hari)
   };

@@ -94,7 +94,7 @@ function renderDashboard(r, dariLokal) {
     kartuBelum.classList.remove('disembunyikan');
     const jmlTunggak = r.jmlMenunggakBulan !== undefined ? r.jmlMenunggakBulan : r.jmlBelumLunas;
     $('badge-belum-lunas').textContent = jmlTunggak + ' Siswa';
-    $('ket-belum-lunas').textContent = 'Rekap penuh Minggu 1–4 bulan ' + (r.bulanIni || '-') +
+    $('ket-belum-lunas').textContent = 'Rekap lintas bulan (' + (r.labelRentangTunggakan || r.bulanIni || '-') + ' · Minggu 1–4)' +
       ' · Total seluruh tunggakan: ' + rupiah(r.totalTunggakanBulan || 0) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {

@@ -214,6 +214,7 @@ function bolehAksesMenu(id) {
 
 function bukaMenu(id, lewatiMuat) {
   if (!MENU[id] || !bolehAksesMenu(id)) id = Object.keys(MENU)[0];
+  $('halaman-utama').classList.toggle('mode-full-halaman', id === 'backup' || id === 'pengguna');
   document.querySelectorAll('.menu').forEach(s => s.classList.toggle('disembunyikan', s.id !== 'menu-' + id));
   document.querySelectorAll('[data-menu]').forEach(b => {
     const aktif = b.dataset.menu === id;
@@ -641,6 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('tab-dash-belum').addEventListener('click', () => aturTabDash(true));
   $('btn-hero-laporan').addEventListener('click', () => bukaMenu('laporan'));
 
+  document.querySelectorAll('[data-kembali-dash]').forEach(b => b.addEventListener('click', () => bukaMenu('dashboard')));
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
     bukaMenu(b.dataset.menu);
     if (sb && sb.contains(b)) tutupSidebarSementara();

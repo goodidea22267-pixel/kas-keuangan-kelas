@@ -382,6 +382,57 @@ textarea.input { min-height: 76px; resize: vertical; }
 .detail-tautan { color: var(--primary); font-weight: 700; font-size: 12.5px; cursor: pointer; background: none; border: 0; padding: 0; }
 .detail-tautan:hover { text-decoration: underline; }
 
+/* Mode Halaman Full Estetik (Pengaturan Kas & Kelola Pengguna) */
+.mode-full-halaman .hero-kas-banner,
+.mode-full-halaman .strip-nav-hp,
+.mode-full-halaman .sub-kepala-hp { display: none !important; }
+.halaman-full-wrap {
+  max-width: 720px; margin: 0 auto 24px; background: var(--surface);
+  border-radius: 22px; overflow: hidden; box-shadow: 0 12px 34px rgba(14, 52, 58, 0.1);
+}
+.halaman-hero-oranye {
+  background: linear-gradient(155deg, #FF7F34 0%, #F9671E 100%);
+  padding: 18px 20px 32px; color: #18181B; display: flex; flex-direction: column; gap: 13px;
+}
+.halaman-sheet-bawah {
+  background: var(--surface); border-radius: 24px 24px 0 0; margin-top: -18px; padding: 20px;
+  display: flex; flex-direction: column; gap: 14px; position: relative;
+}
+.baris-kv {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid #EDF3F5; font-size: 13.5px;
+}
+.baris-kv:last-child { border-bottom: 0; padding-bottom: 0; }
+.baris-kv > span:first-child { color: var(--teks-redup); }
+.baris-kv strong { color: #18181B; text-align: right; }
+.kepala-inner-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.kepala-inner-card h4 { margin: 0; font-size: 14px; color: var(--hijau-gelap); }
+.pill-jumlah { background: #DFF6F8; color: var(--primary); padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pill-tautan-terkait {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #EEF3F5; border: 0; border-radius: 14px; padding: 13px 16px;
+  color: #18181B; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  transition: background-color .15s;
+}
+.pill-tautan-terkait:hover { background: var(--primary-soft); color: var(--primary); }
+.daftar-pill-vertikal { display: flex; flex-direction: column; gap: 10px; }
+.baris-user-pill {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: #EEF3F5; border: 1px solid transparent; border-radius: 16px; padding: 11px 14px;
+  text-align: left; cursor: pointer; font: inherit; transition: background-color .15s, border-color .15s, transform .12s;
+}
+.baris-user-pill:hover { background: #E5F4F6; border-color: var(--border-kuat); transform: translateY(-1px); }
+.baris-user-kiri { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.baris-user-avatar {
+  width: 40px; height: 40px; border-radius: 999px; background: #CCF4F8; color: #0E343A;
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex-shrink: 0;
+}
+.baris-user-avatar.admin { background: var(--primary); color: #FFFFFF; }
+.baris-user-avatar.abu { background: #DCE6E9; color: #52676F; }
+.baris-user-nama { font-weight: 700; font-size: 14px; color: #18181B; line-height: 1.25; }
+.baris-user-sub { font-size: 12px; color: var(--teks-redup); }
+.panel-edit-inline { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+
 .toast { position: fixed; top: 72px; right: 16px; max-width: 360px; padding: 12px 14px; border-radius: 12px; background: var(--hijau-gelap); color: #FFFFFF; font-size: 13.5px; z-index: 70; opacity: 0; pointer-events: none; transform: translateY(-8px); transition: opacity .18s, transform .18s; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); }
 .toast.tampil { opacity: 1; transform: translateY(0); }
 .toast.error { background: var(--bahaya); }
@@ -1110,179 +1161,246 @@ textarea.input { min-height: 76px; resize: vertical; }
 
       <!-- ===== BLOK: MENU_BACKUP ===== -->
       <section id="menu-backup" class="menu disembunyikan">
-        <div class="kepala-halaman">
-          <div>
-            <h2>Backup & Pengaturan</h2>
-            <p class="redup kecil">Pengaturan saldo awal, kewajiban iuran, dan cadangan spreadsheet di Google Drive</p>
-          </div>
-        </div>
-
-        <div id="kartu-pengaturan" class="kartu kartu-m2-blok" data-roles="Admin">
-          <div class="ks-pita ks-pita-lunas">Pengaturan Kas Mingguan & Iuran Tambahan</div>
-          <div class="kartu-m2-isi">
-          <form id="form-pengaturan" class="form-pengaturan-grid" novalidate>
-            <div class="medan">
-              <label for="set-saldo-awal">Saldo Awal Kas (Rp) *</label>
-              <input id="set-saldo-awal" name="saldoAwal" class="input" type="number" min="0" step="1" required data-label="Saldo Awal">
-              <div id="set-saldo-awal-salah" class="pesan-salah" aria-live="polite"></div>
+        <div class="halaman-full-wrap">
+          <div class="halaman-hero-oranye">
+            <div class="detail-bar-atas">
+              <div class="detail-bar-kiri">
+                <button type="button" class="detail-btn-bulat" data-kembali-dash aria-label="Kembali">←</button>
+                <span class="detail-pill-putih">Pengaturan Sistem</span>
+              </div>
+              <button type="button" id="btn-toggle-edit-kas" class="detail-btn-bulat" data-roles="Admin" aria-label="Ubah pengaturan">✎</button>
             </div>
-            <div class="medan">
-              <label for="set-kewajiban-iuran">Kewajiban Kas Mingguan (Rp/minggu) *</label>
-              <input id="set-kewajiban-iuran" name="kewajibanIuran" class="input" type="number" min="1" step="1" required data-label="Kewajiban Kas Mingguan">
-              <div id="set-kewajiban-iuran-salah" class="pesan-salah" aria-live="polite"></div>
-            </div>
-            <div class="medan">
-              <label for="set-batas-saldo">Batas Saldo Minimum Kas (Rp) *</label>
-              <input id="set-batas-saldo" name="batasSaldoMin" class="input" type="number" min="0" step="1" required data-label="Batas Saldo Minimum">
-              <div class="petunjuk">Jika saldo kas di bawah angka ini, muncul peringatan iuran tambahan.</div>
-              <div id="set-batas-saldo-salah" class="pesan-salah" aria-live="polite"></div>
-            </div>
-            <div class="medan">
-              <label for="set-iuran-tambahan">Nominal Iuran Tambahan (Rp/siswa) *</label>
-              <input id="set-iuran-tambahan" name="nominalIuranTambahan" class="input" type="number" min="1" step="1" required data-label="Nominal Iuran Tambahan">
-              <div class="petunjuk">Target iuran per siswa saat kas kurang.</div>
-              <div id="set-iuran-tambahan-salah" class="pesan-salah" aria-live="polite"></div>
-            </div>
-            <div class="medan aksi-form-sebaris">
-              <button type="submit" id="btn-simpan-pengaturan" class="tombol tombol-utama">Simpan Pengaturan</button>
-            </div>
-          </form>
-          </div>
-        </div>
-
-        <div id="kartu-pengaturan-tg" class="kartu kartu-m2-blok" data-roles="Admin">
-          <div class="ks-pita">Notifikasi Telegram Otomatis & Bot Tanya Kas</div>
-          <div class="kartu-m2-isi">
-          <div class="kepala-kartu">
             <div>
-              <h3>Notifikasi Telegram Otomatis (Bot Telegram)</h3>
-              <p class="redup kecil">Gratis selamanya — kirim bukti bayar siswa, info pengeluaran, dan peringatan kas kurang ke Grup/Chat Telegram</p>
+              <div class="detail-sub-label">Konfigurasi</div>
+              <h2 class="detail-judul">Pengaturan Kas Kelas</h2>
+              <div id="set-sub-identitas" class="detail-tgl">Kas keuangan kelas · Periode aktif</div>
             </div>
-            <div class="baris-aksi">
-              <span id="tg-status-token" class="badge">Belum diisi</span>
-              <span id="tg-status-webhook" class="badge">Bot Tanya: Nonaktif</span>
+            <div id="set-banner-target" class="detail-banner-kuning">Target Iuran Mingguan: Rp 5.000 / siswa</div>
+
+            <div id="kartu-pengaturan" class="detail-kartu-putih" data-roles="Admin">
+              <div class="kepala-inner-card">
+                <h4>Identitas & Nominal Kas</h4>
+                <button type="button" id="btn-ubah-nominal-kas" class="detail-tautan">Ubah</button>
+              </div>
+              <div id="ringkas-pengaturan-kv">
+                <div class="baris-kv"><span>Nama Kelas</span><strong id="kv-nama-kelas">-</strong></div>
+                <div class="baris-kv"><span>Wali Kelas</span><strong id="kv-wali-kelas">-</strong></div>
+                <div class="baris-kv"><span>Nominal Mingguan</span><strong id="kv-nominal-mgg">Rp 5.000</strong></div>
+                <div class="baris-kv"><span>Saldo Awal · Batas Min</span><strong id="kv-saldo-batas">Rp 0 · Rp 50.000</strong></div>
+                <div class="baris-kv"><span>Pantau Tunggakan Mulai</span><strong id="kv-bulan-mulai">Otomatis</strong></div>
+                <div class="baris-kv"><span>Periode Aktif</span><strong id="kv-periode-aktif">-</strong></div>
+              </div>
+              <div id="panel-edit-pengaturan" class="panel-edit-inline disembunyikan">
+                <form id="form-pengaturan" class="form-pengaturan-grid" novalidate>
+                  <div class="medan">
+                    <label for="set-nama-kelas">Nama Kelas</label>
+                    <input id="set-nama-kelas" name="namaKelas" class="input" type="text" maxlength="60" placeholder="Contoh: XI IPA 1">
+                  </div>
+                  <div class="medan">
+                    <label for="set-wali-kelas">Wali Kelas</label>
+                    <input id="set-wali-kelas" name="waliKelas" class="input" type="text" maxlength="100" placeholder="Contoh: Bu Ratna">
+                  </div>
+                  <div class="medan">
+                    <label for="set-saldo-awal">Saldo Awal Kas (Rp) *</label>
+                    <input id="set-saldo-awal" name="saldoAwal" class="input" type="number" min="0" step="1" required data-label="Saldo Awal">
+                    <div id="set-saldo-awal-salah" class="pesan-salah" aria-live="polite"></div>
+                  </div>
+                  <div class="medan">
+                    <label for="set-kewajiban-iuran">Kewajiban Kas Mingguan (Rp/minggu) *</label>
+                    <input id="set-kewajiban-iuran" name="kewajibanIuran" class="input" type="number" min="1" step="1" required data-label="Kewajiban Kas Mingguan">
+                    <div id="set-kewajiban-iuran-salah" class="pesan-salah" aria-live="polite"></div>
+                  </div>
+                  <div class="medan">
+                    <label for="set-batas-saldo">Batas Saldo Minimum Kas (Rp) *</label>
+                    <input id="set-batas-saldo" name="batasSaldoMin" class="input" type="number" min="0" step="1" required data-label="Batas Saldo Minimum">
+                    <div id="set-batas-saldo-salah" class="pesan-salah" aria-live="polite"></div>
+                  </div>
+                  <div class="medan">
+                    <label for="set-iuran-tambahan">Nominal Iuran Tambahan (Rp/siswa) *</label>
+                    <input id="set-iuran-tambahan" name="nominalIuranTambahan" class="input" type="number" min="1" step="1" required data-label="Nominal Iuran Tambahan">
+                    <div id="set-iuran-tambahan-salah" class="pesan-salah" aria-live="polite"></div>
+                  </div>
+                  <div class="medan">
+                    <label for="set-bulan-mulai">Bulan Mulai Pantau Tunggakan</label>
+                    <input id="set-bulan-mulai" name="bulanMulaiKas" class="input" type="month" aria-label="Bulan mulai pantau tunggakan">
+                    <div class="petunjuk">Kosongkan agar otomatis mendata mulai bulan iuran pertama hingga bulan aktif.</div>
+                  </div>
+                  <div class="medan aksi-form-sebaris">
+                    <button type="submit" id="btn-simpan-pengaturan" class="tombol tombol-utama lebar-penuh">Simpan Pengaturan</button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
-          <form id="form-pengaturan-tg" novalidate>
-            <div class="form-pengaturan-grid">
-              <div class="medan">
-                <label for="tg-aktif">Status Notifikasi Telegram Otomatis</label>
-                <select id="tg-aktif" name="aktif" class="input">
-                  <option value="Tidak">Nonaktif</option>
-                  <option value="Ya">Aktif</option>
-                </select>
+
+            <div id="kartu-pengaturan-tg" class="detail-kartu-putih" data-roles="Admin">
+              <div class="kepala-inner-card">
+                <h4>Aturan & Notifikasi Telegram</h4>
+                <button type="button" id="btn-ubah-tg" class="detail-tautan">Atur Bot</button>
               </div>
-              <div class="medan">
-                <label for="tg-token">Token Bot Telegram (@BotFather)</label>
-                <input id="tg-token" name="botToken" class="input" type="password" autocomplete="new-password" maxlength="200" placeholder="Contoh: 123456789:ABCdef...">
-                <div class="petunjuk">Disimpan aman di server (kosongkan jika tidak ingin mengganti token).</div>
-              </div>
-              <div class="medan">
-                <label for="tg-chat-id">Chat ID Grup / Pemantau</label>
-                <input id="tg-chat-id" name="chatId" class="input" type="text" maxlength="300" placeholder="Contoh: -1001234567890 atau 123456789">
-                <div class="petunjuk">Bisa lebih dari satu (pisahkan koma). Jika Bot Tanya aktif, cukup ketik /id di grup Telegram.</div>
-              </div>
-              <div class="medan">
-                <label for="tg-relay-url">URL Cloudflare Worker (Opsional · Respons 1–3 dtk)</label>
-                <input id="tg-relay-url" name="relayUrl" class="input" type="url" maxlength="250" placeholder="https://kas-telegram-bridge.xxx.workers.dev">
-                <div class="petunjuk">Isi URL Worker untuk mode Webhook instan 1–3 detik. Kosongkan untuk mode polling otomatis 1 menit.</div>
-              </div>
-              <div class="medan">
-                <label for="tg-webhook-secret">Kunci Secret Webhook Cloudflare (Opsional)</label>
-                <input id="tg-webhook-secret" name="webhookSecret" class="input" type="password" autocomplete="new-password" maxlength="128" placeholder="Kosongkan jika tidak mengubah kunci">
-                <div class="petunjuk">Disimpan aman di server agar cocok dengan Cloudflare Worker (kosongkan jika tidak mengganti).</div>
-              </div>
-              <div class="medan">
-                <label>Momen Pengiriman Otomatis</label>
-                <div class="grup-cek">
-                  <label class="cek-label"><input id="tg-notif-bayar" type="checkbox" checked> Bukti bayar kas mingguan / iuran tambahan</label>
-                  <label class="cek-label"><input id="tg-notif-keluar" type="checkbox" checked> Info pengeluaran kas & saldo terbaru</label>
-                  <label class="cek-label"><input id="tg-notif-kurang" type="checkbox" checked> Peringatan saldo kas kurang (perlu iuran tambahan)</label>
+              <div class="baris-kv"><span>Notifikasi Telegram Otomatis</span><span id="kv-tg-aktif" class="badge">Nonaktif</span></div>
+              <div class="baris-kv"><span>Bot Tanya Kas & Mini App</span><span id="tg-status-webhook" class="badge">Nonaktif</span></div>
+              <div class="baris-kv"><span>Token Bot Telegram</span><span id="tg-status-token" class="badge">Belum diisi</span></div>
+              <div class="baris-kv"><span>Info Tunggakan Lintas Bulan (M1–M4)</span><span class="badge badge-sukses">Aktif</span></div>
+
+              <div id="panel-edit-tg" class="panel-edit-inline disembunyikan">
+                <form id="form-pengaturan-tg" novalidate>
+                  <div class="form-pengaturan-grid">
+                    <div class="medan">
+                      <label for="tg-aktif">Status Notifikasi Telegram Otomatis</label>
+                      <select id="tg-aktif" name="aktif" class="input">
+                        <option value="Tidak">Nonaktif</option>
+                        <option value="Ya">Aktif</option>
+                      </select>
+                    </div>
+                    <div class="medan">
+                      <label for="tg-token">Token Bot Telegram (@BotFather)</label>
+                      <input id="tg-token" name="botToken" class="input" type="password" autocomplete="new-password" maxlength="200" placeholder="Contoh: 123456789:ABCdef...">
+                      <div class="petunjuk">Kosongkan jika tidak ingin mengganti token.</div>
+                    </div>
+                    <div class="medan">
+                      <label for="tg-chat-id">Chat ID Grup / Pemantau</label>
+                      <input id="tg-chat-id" name="chatId" class="input" type="text" maxlength="300" placeholder="Contoh: -1001234567890">
+                    </div>
+                    <div class="medan">
+                      <label for="tg-relay-url">URL Cloudflare Worker (1–3 dtk)</label>
+                      <input id="tg-relay-url" name="relayUrl" class="input" type="url" maxlength="250" placeholder="https://kas-telegram-bridge.xxx.workers.dev">
+                    </div>
+                    <div class="medan">
+                      <label for="tg-webhook-secret">Kunci Secret Webhook Cloudflare</label>
+                      <input id="tg-webhook-secret" name="webhookSecret" class="input" type="password" autocomplete="new-password" maxlength="128" placeholder="Kosongkan jika tidak mengubah kunci">
+                    </div>
+                    <div class="medan">
+                      <label>Momen Pengiriman Otomatis</label>
+                      <div class="grup-cek">
+                        <label class="cek-label"><input id="tg-notif-bayar" type="checkbox" checked> Bukti bayar kas mingguan / tambahan</label>
+                        <label class="cek-label"><input id="tg-notif-keluar" type="checkbox" checked> Info pengeluaran & saldo terbaru</label>
+                        <label class="cek-label"><input id="tg-notif-kurang" type="checkbox" checked> Peringatan saldo kas kurang</label>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="baris-aksi">
+                    <button type="submit" id="btn-simpan-tg" class="tombol tombol-utama">Simpan Pengaturan Telegram</button>
+                    <button type="button" id="btn-webhook-tg" class="tombol">Aktifkan Bot Tanya Kas</button>
+                    <button type="button" id="btn-cek-bot-tg" class="tombol">Cek Status Bot</button>
+                    <button type="button" id="btn-ambil-cid" class="tombol">Ambil Chat ID</button>
+                  </div>
+                </form>
+                <div class="garis-pisah">
+                  <p class="kecil redup"><strong>Perintah Bot:</strong> <code>/menu</code> · <code>/saldo</code> · <code>/riwayat</code> · <code>/rekap</code> · <code>/belumlunas</code> · <code>/cek Nama</code> · <code>/keyboard</code></p>
+                  <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
+                    <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = Chat ID utama)">
+                    <button type="button" id="btn-tes-tg" class="tombol">Kirim Tes</button>
+                    <button type="button" id="btn-kirim-tunggakan-tg" class="tombol tombol-utama">Kirim Info Tunggakan</button>
+                  </div>
                 </div>
               </div>
             </div>
-            <div class="baris-aksi">
-              <button type="submit" id="btn-simpan-tg" class="tombol tombol-utama">Simpan Pengaturan Telegram</button>
-              <button type="button" id="btn-webhook-tg" class="tombol">Aktifkan Bot Tanya Kas</button>
-              <button type="button" id="btn-cek-bot-tg" class="tombol">Cek Status Bot</button>
-              <button type="button" id="btn-ambil-cid" class="tombol">Ambil Chat ID Otomatis</button>
-            </div>
-          </form>
-          <div class="garis-pisah">
-            <p class="kecil redup"><strong>Perintah Bot Tanya Kas di Telegram (Grup / Chat):</strong> <code>/saldo</code> · <code>/riwayat</code> · <code>/rekap</code> · <code>/belumlunas</code> · <code>/cek NIS/Nama</code> · <code>/id</code> · <code>/bantuan</code></p>
-            <label for="tg-tes-target" class="teks-tebal kecil">Uji Coba Kirim Pesan Telegram</label>
-            <div class="bilah-filter" style="margin-top:6px;margin-bottom:0">
-              <input id="tg-tes-target" class="input" type="text" placeholder="Chat ID tujuan tes (kosongkan = pakai Chat ID utama)">
-              <button type="button" id="btn-tes-tg" class="tombol">Kirim Pesan Tes Telegram</button>
-              <button type="button" id="btn-kirim-tunggakan-tg" class="tombol tombol-utama">Kirim Info Tunggakan (M1–M4)</button>
-            </div>
           </div>
-          </div>
-        </div>
 
-        <div class="kartu">
-          <div class="kepala-kartu">
-            <div>
-              <h3>Riwayat Backup Data</h3>
-              <p class="redup kecil">Backup otomatis berjalan setiap hari Minggu pukul 01.00 WIB ke folder Google Drive</p>
+          <div class="halaman-sheet-bawah">
+            <button type="button" id="btn-simpan-pengaturan-bawah" class="tombol tombol-utama lebar-penuh" data-roles="Admin">Simpan Pengaturan</button>
+
+            <div data-roles="Admin">
+              <div class="kecil teks-tebal redup" style="margin-bottom:8px">Pengaturan Terkait</div>
+              <button type="button" class="pill-tautan-terkait" data-menu="pengguna" data-roles="Admin">
+                <span>Kelola Pengguna & Hak Akses</span>
+                <span aria-hidden="true">›</span>
+              </button>
             </div>
-            <button type="button" id="btn-backup-manual" class="tombol tombol-utama" data-roles="Admin">Backup Sekarang</button>
+
+            <div>
+              <div class="kepala-inner-card" style="margin-bottom:10px">
+                <div>
+                  <h4>Riwayat Backup Google Drive</h4>
+                  <p class="redup kecil" id="status-backup" style="margin:0"></p>
+                </div>
+                <button type="button" id="btn-backup-manual" class="tombol kecil tombol-utama" data-roles="Admin">Backup Sekarang</button>
+              </div>
+              <div id="pager-backup-atas" class="pager pager-atas" style="margin-bottom:8px"></div>
+              <div id="grid-kartu-backup" class="daftar-pill-vertikal" data-kosongkan></div>
+              <div class="pembungkus-tabel disembunyikan">
+                <table class="tabel">
+                  <thead>
+                    <tr><th>Waktu</th><th>Nama File Backup</th><th>Jenis</th><th>Oleh</th><th>Tautan</th></tr>
+                  </thead>
+                  <tbody id="tbody-backup"></tbody>
+                </table>
+              </div>
+              <div id="pager-backup" class="pager"></div>
+            </div>
           </div>
-          <div class="kepala-daftar">
-            <p class="redup kecil" id="status-backup"></p>
-            <div id="pager-backup-atas" class="pager pager-atas"></div>
-          </div>
-          <div id="grid-kartu-backup" class="grid-kartu-siswa" data-kosongkan></div>
-          <div class="pembungkus-tabel disembunyikan">
-            <table class="tabel">
-              <thead>
-                <tr><th>Waktu</th><th>Nama File Backup</th><th>Jenis</th><th>Oleh</th><th>Tautan</th></tr>
-              </thead>
-              <tbody id="tbody-backup"></tbody>
-            </table>
-          </div>
-          <div id="pager-backup" class="pager"></div>
         </div>
       </section>
       <!-- ===== AKHIR BLOK: MENU_BACKUP ===== -->
 
       <!-- ===== BLOK: MENU_PENGGUNA ===== -->
       <section id="menu-pengguna" class="menu disembunyikan">
-        <div class="kepala-halaman">
-          <div>
-            <h2>Kelola Pengguna</h2>
-            <p class="redup kecil">Kelola akun login untuk Admin, Guru, Bendahara, dan Siswa</p>
+        <div class="halaman-full-wrap">
+          <div class="halaman-hero-oranye">
+            <div class="detail-bar-atas">
+              <div class="detail-bar-kiri">
+                <button type="button" class="detail-btn-bulat" data-kembali-dash aria-label="Kembali">←</button>
+                <span class="detail-pill-putih">Hak Akses</span>
+              </div>
+              <button type="button" class="detail-btn-bulat" data-menu="backup" data-roles="Admin" aria-label="Ke Pengaturan">⚙</button>
+            </div>
+            <div>
+              <div class="detail-sub-label">Manajemen Akun</div>
+              <h2 class="detail-judul">Kelola Pengguna</h2>
+              <div id="pengguna-sub-ringkas" class="detail-tgl">Memuat data akun…</div>
+            </div>
+            <div id="pengguna-banner-admin" class="detail-banner-kuning">Admin Utama: Administrator</div>
+
+            <div class="detail-kartu-putih">
+              <div class="kepala-inner-card"><h4>Ringkasan Peran</h4></div>
+              <div class="baris-kv"><span>Admin (Akses Penuh)</span><span id="jml-role-admin" class="pill-jumlah">0 akun</span></div>
+              <div class="baris-kv"><span>Bendahara (Catat Iuran & Kas)</span><span id="jml-role-bendahara" class="pill-jumlah">0 akun</span></div>
+              <div class="baris-kv"><span>Guru & Pantau Bersama (Lihat & Cetak)</span><span id="jml-role-guru" class="pill-jumlah">0 akun</span></div>
+              <div class="baris-kv"><span>Siswa (Status Pribadi)</span><span id="jml-role-siswa" class="pill-jumlah">0 akun</span></div>
+            </div>
+
+            <div class="detail-kartu-putih">
+              <div class="kepala-inner-card"><h4>Kebijakan Keamanan Akun</h4></div>
+              <div class="detail-list-baris kecil">
+                <div>1. Kata sandi minimal 8 karakter (huruf & angka, hash PBKDF2)</div>
+                <div>2. Sesi login aman & password akun bersama Guru & Siswa dikunci</div>
+              </div>
+            </div>
           </div>
-          <div class="baris-aksi">
-            <button type="button" id="btn-akun-bersama" class="tombol" data-roles="Admin">Akun Bersama Guru & Siswa</button>
-            <button type="button" id="btn-tambah-pengguna" class="tombol tombol-utama" data-roles="Admin">Tambah Pengguna</button>
+
+          <div class="halaman-sheet-bawah">
+            <div class="detail-aksi-2">
+              <button type="button" id="btn-tambah-pengguna" class="tombol tombol-utama" data-roles="Admin">+ Tambah Pengguna</button>
+              <button type="button" id="btn-akun-bersama" class="tombol" data-roles="Admin">Akun Bersama Guru & Siswa</button>
+            </div>
+
+            <div class="bilah-filter" style="margin-bottom:0">
+              <input id="cari-pengguna" class="input" type="search" placeholder="Cari username atau nama lengkap…">
+            </div>
+            <div id="chip-pengguna-role" class="chip-filter-bar" style="margin-bottom:0" role="group" aria-label="Filter peran pengguna">
+              <button type="button" class="chip-filter aktif" data-role-pengguna="">Semua</button>
+              <button type="button" class="chip-filter" data-role-pengguna="Admin">Admin</button>
+              <button type="button" class="chip-filter" data-role-pengguna="Guru">Guru</button>
+              <button type="button" class="chip-filter" data-role-pengguna="Bendahara">Bendahara</button>
+              <button type="button" class="chip-filter" data-role-pengguna="Siswa">Siswa</button>
+            </div>
+
+            <div class="kepala-daftar" style="margin-bottom:0">
+              <strong style="font-size:14.5px;color:var(--hijau-gelap)">Daftar Pengguna</strong>
+              <p class="redup kecil" id="status-pengguna"></p>
+            </div>
+            <div id="pager-pengguna-atas" class="pager pager-atas" style="margin-bottom:0"></div>
+            <div id="grid-kartu-pengguna" class="daftar-pill-vertikal" data-kosongkan></div>
+            <div class="pembungkus-tabel disembunyikan">
+              <table class="tabel">
+                <thead>
+                  <tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Status</th><th>Aksi</th></tr>
+                </thead>
+                <tbody id="tbody-pengguna"></tbody>
+              </table>
+            </div>
+            <div id="pager-pengguna" class="pager"></div>
           </div>
-        </div>
-        <div class="kartu">
-          <div class="bilah-filter">
-            <input id="cari-pengguna" class="input" type="search" placeholder="Cari username atau nama lengkap…">
-          </div>
-          <div id="chip-pengguna-role" class="chip-filter-bar" role="group" aria-label="Filter peran pengguna">
-            <button type="button" class="chip-filter aktif" data-role-pengguna="">Semua</button>
-            <button type="button" class="chip-filter" data-role-pengguna="Admin">Admin</button>
-            <button type="button" class="chip-filter" data-role-pengguna="Guru">Guru</button>
-            <button type="button" class="chip-filter" data-role-pengguna="Bendahara">Bendahara</button>
-            <button type="button" class="chip-filter" data-role-pengguna="Siswa">Siswa</button>
-          </div>
-          <div class="kepala-daftar">
-            <p class="redup kecil" id="status-pengguna"></p>
-            <div id="pager-pengguna-atas" class="pager pager-atas"></div>
-          </div>
-          <div id="grid-kartu-pengguna" class="grid-kartu-siswa" data-kosongkan></div>
-          <div class="pembungkus-tabel disembunyikan">
-            <table class="tabel">
-              <thead>
-                <tr><th>Username</th><th>Nama Lengkap</th><th>Peran</th><th>Status</th><th>Aksi</th></tr>
-              </thead>
-              <tbody id="tbody-pengguna"></tbody>
-            </table>
-          </div>
-          <div id="pager-pengguna" class="pager"></div>
         </div>
       </section>
       <!-- ===== AKHIR BLOK: MENU_PENGGUNA ===== -->
@@ -1546,6 +1664,7 @@ function bolehAksesMenu(id) {
 
 function bukaMenu(id, lewatiMuat) {
   if (!MENU[id] || !bolehAksesMenu(id)) id = Object.keys(MENU)[0];
+  $('halaman-utama').classList.toggle('mode-full-halaman', id === 'backup' || id === 'pengguna');
   document.querySelectorAll('.menu').forEach(s => s.classList.toggle('disembunyikan', s.id !== 'menu-' + id));
   document.querySelectorAll('[data-menu]').forEach(b => {
     const aktif = b.dataset.menu === id;
@@ -1973,6 +2092,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('tab-dash-belum').addEventListener('click', () => aturTabDash(true));
   $('btn-hero-laporan').addEventListener('click', () => bukaMenu('laporan'));
 
+  document.querySelectorAll('[data-kembali-dash]').forEach(b => b.addEventListener('click', () => bukaMenu('dashboard')));
   document.querySelectorAll('[data-menu]').forEach(b => b.addEventListener('click', () => {
     bukaMenu(b.dataset.menu);
     if (sb && sb.contains(b)) tutupSidebarSementara();
@@ -2086,7 +2206,7 @@ function renderDashboard(r, dariLokal) {
     kartuBelum.classList.remove('disembunyikan');
     const jmlTunggak = r.jmlMenunggakBulan !== undefined ? r.jmlMenunggakBulan : r.jmlBelumLunas;
     $('badge-belum-lunas').textContent = jmlTunggak + ' Siswa';
-    $('ket-belum-lunas').textContent = 'Rekap penuh Minggu 1–4 bulan ' + (r.bulanIni || '-') +
+    $('ket-belum-lunas').textContent = 'Rekap lintas bulan (' + (r.labelRentangTunggakan || r.bulanIni || '-') + ' · Minggu 1–4)' +
       ' · Total seluruh tunggakan: ' + rupiah(r.totalTunggakanBulan || 0) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
@@ -3211,20 +3331,17 @@ function renderBackup(st, dariLokal) {
   const grid = $('grid-kartu-backup');
   const tb = $('tbody-backup');
   if (!st.data.length) {
-    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada riwayat backup.'));
+    grid.replaceChildren(el('div', { class: 'kosong' }, 'Belum ada riwayat backup.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada riwayat backup.')));
     return;
   }
-  grid.replaceChildren(...st.data.map(o => el('article', { class: 'kartu-siswa-m2' },
-    el('div', { class: 'ks-pita ks-pita-lunas' }, (o.Jenis || 'Backup') + ' · ' + (o.Waktu || '-')),
-    el('div', { class: 'ks-isi' },
-      el('div', { class: 'ks-badges' }, el('span', { class: 'badge badge-sukses' }, o.Jenis || 'Backup'), el('span', { class: 'badge' }, 'Google Drive')),
-      el('div', { class: 'ks-profil' },
-        el('span', { class: 'ks-avatar' }, 'BK'),
-        el('div', { class: 'ks-info' },
-          el('div', { class: 'ks-nama' }, o.NamaFile || 'Backup Kas'),
-          el('div', { class: 'ks-meta' }, 'Oleh ' + (o.NamaPengguna || 'Sistem')))),
-      el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailBackup(o) }, 'Lihat Detail')))));
+  grid.replaceChildren(...st.data.map(o => el('button', { type: 'button', class: 'baris-user-pill', onclick: () => bukaDetailBackup(o) },
+    el('div', { class: 'baris-user-kiri' },
+      el('span', { class: 'baris-user-avatar' }, 'BK'),
+      el('div', {},
+        el('div', { class: 'baris-user-nama' }, o.NamaFile || 'Backup Kas'),
+        el('div', { class: 'baris-user-sub' }, (o.Jenis || 'Backup') + ' · ' + (o.Waktu || '-') + ' · ' + (o.NamaPengguna || 'Sistem')))),
+    el('span', { class: 'badge badge-sukses' }, 'Drive'))));
 }
 
 function bukaDetailBackup(o) {
@@ -3250,10 +3367,25 @@ function bukaDetailBackup(o) {
 }
 
 function isiFormPengaturan() {
-  $('set-saldo-awal').value = pengaturanApp.saldoAwal;
-  $('set-kewajiban-iuran').value = pengaturanApp.kewajibanIuran;
-  $('set-batas-saldo').value = pengaturanApp.batasSaldoMin;
-  $('set-iuran-tambahan').value = pengaturanApp.nominalIuranTambahan;
+  const p = pengaturanApp || {};
+  $('set-nama-kelas').value = p.namaKelas || '';
+  $('set-wali-kelas').value = p.waliKelas || '';
+  $('set-saldo-awal').value = p.saldoAwal || 0;
+  $('set-kewajiban-iuran').value = p.kewajibanIuran || 5000;
+  $('set-batas-saldo').value = p.batasSaldoMin || 50000;
+  $('set-iuran-tambahan').value = p.nominalIuranTambahan || 10000;
+  $('set-bulan-mulai').value = p.bulanMulaiKas || '';
+
+  const kls = p.namaKelas || 'Kas keuangan kelas';
+  const per = p.periodeAktif ? labelPeriode(p.periodeAktif) : (p.bulanAktif || '-');
+  $('set-sub-identitas').textContent = kls + ' · ' + per;
+  $('set-banner-target').textContent = 'Target Iuran Mingguan: ' + rupiah(p.kewajibanIuran || 5000) + ' / siswa';
+  $('kv-nama-kelas').textContent = p.namaKelas || 'Belum diisi';
+  $('kv-wali-kelas').textContent = p.waliKelas || 'Belum diisi';
+  $('kv-nominal-mgg').textContent = rupiah(p.kewajibanIuran || 5000);
+  $('kv-saldo-batas').textContent = rupiah(p.saldoAwal || 0) + ' · Min ' + rupiah(p.batasSaldoMin || 50000);
+  $('kv-bulan-mulai').textContent = p.bulanMulaiKas || 'Otomatis (semua bulan tercatat)';
+  $('kv-periode-aktif').textContent = per;
 }
 
 function isiFormTg() {
@@ -3266,37 +3398,58 @@ function isiFormTg() {
   $('tg-notif-bayar').checked = tgApp.notifBayar !== false;
   $('tg-notif-keluar').checked = tgApp.notifPengeluaran !== false;
   $('tg-notif-kurang').checked = tgApp.notifKasKurang !== false;
+  const kvAktif = $('kv-tg-aktif');
+  kvAktif.textContent = tgApp.aktif ? 'Aktif' : 'Nonaktif';
+  kvAktif.className = 'badge ' + (tgApp.aktif ? 'badge-sukses' : '');
   const st = $('tg-status-token');
-  st.textContent = tgApp.tokenTersimpan ? 'Token tersimpan' : 'Token belum diisi';
+  st.textContent = tgApp.tokenTersimpan ? 'Tersimpan' : 'Belum diisi';
   st.className = 'badge ' + (tgApp.tokenTersimpan ? 'badge-sukses' : 'badge-peringatan');
   const wh = $('tg-status-webhook');
-  wh.textContent = tgApp.webhookAktif ? (tgApp.relayUrl ? 'Bot Tanya: Instan (CF)' : 'Bot Tanya: Aktif') : 'Bot Tanya: Nonaktif';
+  wh.textContent = tgApp.webhookAktif ? (tgApp.relayUrl ? 'Aktif (CF 1–3 dtk)' : 'Aktif (Polling)') : 'Nonaktif';
   wh.className = 'badge ' + (tgApp.webhookAktif ? 'badge-sukses' : '');
   $('btn-webhook-tg').textContent = tgApp.webhookAktif ? 'Matikan Bot Tanya Kas' : 'Aktifkan Bot Tanya Kas';
 }
 
 function renderPengguna(st, dariLokal) {
-  const saring = filterRolePengguna ? st.data.filter(o => String(o.Role || '') === filterRolePengguna) : st.data;
-  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + saring.length.toLocaleString('id-ID') + ' akun' + (filterRolePengguna ? ' (' + filterRolePengguna + ')' : ' dari ' + st.total.toLocaleString('id-ID'));
+  const semua = st.data || [];
+  let jAktif = 0, jNon = 0;
+  const perRole = { Admin: 0, Bendahara: 0, Guru: 0, Siswa: 0 };
+  let adminUtama = '';
+  semua.forEach(o => {
+    const aktif = String(o.Status || 'Aktif') === 'Aktif';
+    if (aktif) jAktif++; else jNon++;
+    if (Object.prototype.hasOwnProperty.call(perRole, o.Role)) perRole[o.Role]++;
+    if (!adminUtama && o.Role === 'Admin' && aktif) adminUtama = o.NamaLengkap || o.Username;
+  });
+  $('pengguna-sub-ringkas').textContent = jAktif + ' Akun Aktif · ' + jNon + ' Nonaktif';
+  $('pengguna-banner-admin').textContent = 'Admin Utama: ' + (adminUtama || 'Administrator');
+  $('jml-role-admin').textContent = perRole.Admin + ' akun';
+  $('jml-role-bendahara').textContent = perRole.Bendahara + ' akun';
+  $('jml-role-guru').textContent = perRole.Guru + ' akun';
+  $('jml-role-siswa').textContent = perRole.Siswa + ' akun';
+
+  const saring = filterRolePengguna ? semua.filter(o => String(o.Role || '') === filterRolePengguna) : semua;
+  $('status-pengguna').textContent = (dariLokal ? 'Memperbarui… · ' : '') + saring.length.toLocaleString('id-ID') + ' akun' + (filterRolePengguna ? ' (' + filterRolePengguna + ')' : '');
   const grid = $('grid-kartu-pengguna');
   const tb = $('tbody-pengguna');
   if (!saring.length) {
-    grid.replaceChildren(el('div', { class: 'kosong', style: 'grid-column:1/-1' }, 'Belum ada akun pengguna yang cocok.'));
+    grid.replaceChildren(el('div', { class: 'kosong' }, 'Belum ada akun pengguna yang cocok.'));
     tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Belum ada akun pengguna.')));
     return;
   }
   grid.replaceChildren(...saring.map(o => {
     const aktif = String(o.Status || 'Aktif') === 'Aktif';
-    return el('article', { class: 'kartu-siswa-m2' },
-      el('div', { class: aktif ? 'ks-pita ks-pita-lunas' : 'ks-pita ks-pita-nonaktif' }, 'Peran: ' + (o.Role || '-') + ' · ' + (aktif ? 'Akun Aktif' : 'Nonaktif')),
-      el('div', { class: 'ks-isi' },
-        el('div', { class: 'ks-badges' }, badgeStatus(o.Status), el('span', { class: 'badge' }, o.Role || '-')),
-        el('div', { class: 'ks-profil' },
-          el('span', { class: 'ks-avatar' + (!aktif ? ' ks-avatar-abu' : '') }, inisialNama(o.NamaLengkap || o.Username)),
-          el('div', { class: 'ks-info' },
-            el('div', { class: 'ks-nama' }, o.NamaLengkap || '-'),
-            el('div', { class: 'ks-meta' }, '@' + (o.Username || '-')))),
-        el('button', { type: 'button', class: 'ks-tombol-detail', onclick: () => bukaDetailPengguna(o) }, 'Lihat Detail')));
+    const isAdmin = o.Role === 'Admin';
+    const bersama = String(o.Username || '').toLowerCase() === 'gurusiswa';
+    const avCls = 'baris-user-avatar' + (!aktif ? ' abu' : (isAdmin ? ' admin' : ''));
+    const subRole = bersama ? 'Guru & Siswa · Lihat Semua' : ((o.Role || '-') + ' · @' + (o.Username || '-'));
+    return el('button', { type: 'button', class: 'baris-user-pill', onclick: () => bukaDetailPengguna(o) },
+      el('div', { class: 'baris-user-kiri' },
+        el('span', { class: avCls }, bersama ? 'GS' : inisialNama(o.NamaLengkap || o.Username)),
+        el('div', {},
+          el('div', { class: 'baris-user-nama' }, o.NamaLengkap || '-'),
+          el('div', { class: 'baris-user-sub' }, subRole))),
+      badgeStatus(o.Status));
   }));
 }
 
@@ -3535,6 +3688,28 @@ function inisialisasiMaster() {
   $('btn-akun-bersama').addEventListener('click', bukaFormAkunBersama);
   $('btn-tambah-pengguna').addEventListener('click', () => bukaFormPengguna());
 
+  const toggleEditKas = () => {
+    const p = $('panel-edit-pengaturan');
+    const tutup = p.classList.toggle('disembunyikan');
+    $('btn-ubah-nominal-kas').textContent = tutup ? 'Ubah' : 'Tutup';
+  };
+  $('btn-ubah-nominal-kas').addEventListener('click', toggleEditKas);
+  $('btn-toggle-edit-kas').addEventListener('click', toggleEditKas);
+  $('btn-ubah-tg').addEventListener('click', () => {
+    const p = $('panel-edit-tg');
+    const tutup = p.classList.toggle('disembunyikan');
+    $('btn-ubah-tg').textContent = tutup ? 'Atur Bot' : 'Tutup';
+  });
+  $('btn-simpan-pengaturan-bawah').addEventListener('click', () => {
+    const p = $('panel-edit-pengaturan');
+    if (p.classList.contains('disembunyikan')) {
+      toggleEditKas();
+      p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      return;
+    }
+    $('form-pengaturan').requestSubmit();
+  });
+
   pasangValidasi($('form-pengaturan'), '');
   $('form-pengaturan').addEventListener('submit', async e => {
     e.preventDefault();
@@ -3543,10 +3718,13 @@ function inisialisasiMaster() {
     const res = await denganLoading($('btn-simpan-pengaturan'), 'Menyimpan…', () => panggil('simpanPengaturan', token, d));
     if (res) {
       pengaturanApp = res;
+      isiFormPengaturan();
+      $('panel-edit-pengaturan').classList.add('disembunyikan');
+      $('btn-ubah-nominal-kas').textContent = 'Ubah';
       sudahDimuat.dashboard = false;
       sudahDimuat.transaksi = false;
       sudahDimuat.iuran = false;
-      toast('Pengaturan disimpan, saldo & status iuran diperbarui otomatis.', 'sukses');
+      toast('Pengaturan disimpan, saldo & tunggakan lintas bulan diperbarui otomatis.', 'sukses');
     }
   });
 

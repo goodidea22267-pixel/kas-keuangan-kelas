@@ -362,8 +362,9 @@ function hitungRingkasanDashboard_(sesi) {
   const mingguIni = pengaturan.periodeAktif;
   const periodeTambahan = bulanIni + '-TAMBAHAN';
   const semuaTrx = bacaTabel_(SHEETS.TRANSAKSI, true);
+  const petaKat = petaNama_(SHEETS.KATEGORI, 'NamaKategori');
   let totalMasuk = 0, totalKeluar = 0, masukBulan = 0, keluarBulan = 0;
-  const perBulan = {};
+  const perBulan = {}, keluarKatMap = {};
   semuaTrx.forEach(t => {
     const nom = Number(t.Nominal) || 0;
     const tgl = String(t.Tanggal).slice(0, 10);
@@ -376,9 +377,20 @@ function hitungRingkasanDashboard_(sesi) {
     } else {
       totalKeluar += nom;
       perBulan[bln].keluar += nom;
-      if (bln === bulanIni) keluarBulan += nom;
+      if (bln === bulanIni) {
+        keluarBulan += nom;
+        const namaK = petaKat[t.ID_Kategori] || 'Lainnya';
+        keluarKatMap[namaK] = (keluarKatMap[namaK] || 0) + nom;
+      }
     }
   });
+  const pengeluaranPerKategori = Object.keys(keluarKatMap)
+    .map(nama => ({
+      nama: nama,
+      total: keluarKatMap[nama],
+      persen: keluarBulan > 0 ? Math.round((keluarKatMap[nama] / keluarBulan) * 100) : 0
+    }))
+    .sort((a, b) => b.total - a.total);
   const saldoSaatIni = pengaturan.saldoAwal + totalMasuk - totalKeluar;
   const kasKurang = saldoSaatIni < pengaturan.batasSaldoMin;
   const selisihKasKurang = Math.max(0, pengaturan.batasSaldoMin - saldoSaatIni);
@@ -462,6 +474,7 @@ function hitungRingkasanDashboard_(sesi) {
     jmlBelumLunas: jmlBelumLunas,
     belumLunas: belumLunas,
     statusPribadi: statusPribadi,
+    pengeluaranPerKategori: pengeluaranPerKategori,
     grafik: { label: labelBulan, masuk: dataMasuk, keluar: dataKeluar }
   };
 }

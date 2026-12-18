@@ -1,6 +1,7 @@
 <script>
 // ===== BLOK: DASHBOARD =====
 let grafikKasObj = null;
+let grafikKatObj = null;
 let dataRekapIuranTerakhir = null;
 let dataLaporanTerakhir = null;
 
@@ -71,18 +72,22 @@ function renderDashboard(r, dariLokal) {
   } else {
     kartuSiswa.classList.add('disembunyikan');
     kartuBelum.classList.remove('disembunyikan');
+    $('badge-belum-lunas').textContent = r.jmlBelumLunas + ' Siswa';
+    $('ket-belum-lunas').textContent = 'Daftar siswa aktif yang belum melunasi kas ' + mingguLbl + ' sebesar ' + rupiah(r.kewajibanIuran) + '.';
     const tb = $('tbody-belum-lunas');
     if (!r.belumLunas || !r.belumLunas.length) {
-      tb.replaceChildren(el('tr', {}, el('td', { colspan: '5', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
+      tb.replaceChildren(el('tr', {}, el('td', { colspan: '7', class: 'kosong' }, 'Semua siswa aktif sudah lunas minggu ini.')));
     } else {
       tb.replaceChildren(...r.belumLunas.map(x => {
         const pesanIngat = 'Halo ' + x.NamaSiswa + ', pengingat kas kelas untuk periode ' + mingguLbl +
           '. Kekurangan: ' + rupiah(x.Kurang) + '. Terima kasih.';
         const urlWa = linkWaMe(x.NoHP, pesanIngat);
         return el('tr', {},
-          el('td', { 'data-label': 'Siswa' }, x.NamaSiswa),
+          el('td', { 'data-label': 'NIS' }, x.NIS || '-'),
+          el('td', { 'data-label': 'Nama Lengkap', class: 'teks-tebal' }, x.NamaSiswa),
           el('td', { 'data-label': 'Kelas' }, x.Kelas),
-          el('td', { 'data-label': 'Kurang', class: 'rata-kanan' }, rupiah(x.Kurang)),
+          el('td', { 'data-label': 'No HP' }, x.NoHP || '-'),
+          el('td', { 'data-label': 'Sisa Tagihan', class: 'rata-kanan' }, rupiah(x.Kurang)),
           el('td', { 'data-label': 'Status' }, badgeStatus(x.Status)),
           el('td', { 'data-label': 'WA' }, urlWa
             ? el('a', { href: urlWa, target: '_blank', rel: 'noopener noreferrer', class: 'tombol kecil' }, 'WA')
@@ -91,7 +96,10 @@ function renderDashboard(r, dariLokal) {
     }
   }
 
+  $('ket-donut-bulan').textContent = 'Distribusi bulan ' + (r.bulanIni || '-');
+  $('donut-total').textContent = rupiah(r.keluarBulan);
   if (r.grafik) gambarGrafikKas(r.grafik);
+  gambarGrafikKategori(r.pengeluaranPerKategori || []);
 }
 
 async function gambarGrafikKas(g) {
@@ -106,19 +114,45 @@ async function gambarGrafikKas(g) {
       data: {
         labels: g.label,
         datasets: [
-          { label: 'Pemasukan', data: g.masuk, backgroundColor: '#1E7A4C', borderRadius: 4 },
-          { label: 'Pengeluaran', data: g.keluar, backgroundColor: '#B42318', borderRadius: 4 }
+          { label: 'Pemasukan', data: g.masuk, backgroundColor: '#16A34A', borderRadius: 6, barPercentage: 0.7 },
+          { label: 'Pengeluaran', data: g.keluar, backgroundColor: '#4B5563', borderRadius: 6, barPercentage: 0.7 }
         ]
       },
       options: {
         responsive: true, maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' } },
-        scales: { y: { beginAtZero: true } }
+        plugins: { legend: { position: 'top', align: 'end', labels: { boxWidth: 10, usePointStyle: true } } },
+        scales: { y: { beginAtZero: true, grid: { color: '#ECF4EE' } }, x: { grid: { display: false } } }
       }
     });
   } catch (e) {
     $('grafik-status').textContent = 'Grafik tidak dapat dimuat.';
   }
+}
+
+async function gambarGrafikKategori(daftar) {
+  const warna = ['#117A37', '#22C55E', '#4B5563', '#9CA3AF', '#15803D', '#86EFAC'];
+  const listEl = $('daftar-kat-keluar');
+  if (!daftar.length) {
+    listEl.replaceChildren(el('p', { class: 'redup kecil', style: 'text-align:center' }, 'Belum ada pengeluaran bulan ini.'));
+  } else {
+    listEl.replaceChildren(...daftar.slice(0, 6).map((k, i) => el('div', { class: 'baris-kat' },
+      el('span', { class: 'nama-kat' }, el('span', { class: 'titik-kat', style: 'background:' + warna[i % warna.length] }), k.nama),
+      el('strong', { class: 'rata-kanan' }, rupiah(k.total) + ' (' + k.persen + '%)'))));
+  }
+  try {
+    await muatChart();
+    const ctx = $('grafik-kategori').getContext('2d');
+    if (grafikKatObj) grafikKatObj.destroy();
+    const ada = daftar.length > 0;
+    grafikKatObj = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ada ? daftar.map(k => k.nama) : ['Belum ada'],
+        datasets: [{ data: ada ? daftar.map(k => k.total) : [1], backgroundColor: ada ? daftar.map((_, i) => warna[i % warna.length]) : ['#E5EFE8'], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: '68%', plugins: { legend: { display: false }, tooltip: { enabled: ada } } }
+    });
+  } catch (e) { /* abaikan */ }
 }
 // ===== AKHIR BLOK: DASHBOARD =====
 
@@ -588,6 +622,7 @@ function inisialisasiKeuangan() {
     unduhCsv('rekap-iuran-' + dataRekapIuranTerakhir.periode + '.csv', rows);
   });
   $('btn-lihat-rekap-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaTabIuran('rekap'); });
+  $('btn-catat-dash').addEventListener('click', () => { bukaMenu('iuran'); bukaFormIuran(null, null, 'mingguan'); });
 
   const cariTrx = jedaKetik(q => dTransaksi.cari(q));
   $('cari-transaksi').addEventListener('input', e => cariTrx(e.target.value.trim()));

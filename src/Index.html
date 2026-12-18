@@ -21,32 +21,54 @@
     <symbol id="i-kunci" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
     <symbol id="i-keluar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-dompet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/><path d="M18 12a2 2 0 0 0 0 4h3v-4h-3z"/></symbol>
+    <symbol id="i-masuk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="17" y1="7" x2="7" y2="17"/><polyline points="17 17 7 17 7 7"/></symbol>
+    <symbol id="i-keluar-panah" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></symbol>
+    <symbol id="i-cek" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.2 14.2 15.5 9.8"/></symbol>
   </svg>
 
   <!-- ===== BLOK: LOGIN ===== -->
-  <section id="halaman-login" class="login">
-    <div class="kotak-login kartu">
-      <div class="kepala-login">
-        <h1>Kas keuangan kelas</h1>
-        <p class="redup">Pencatatan dan transparansi keuangan kas kelas</p>
+  <section id="halaman-login" class="login-split">
+    <div class="login-kiri">
+      <div class="login-merek">
+        <span class="logo-kotak logo-putih"><svg class="ikon"><use href="#i-dompet"></use></svg></span>
+        <span>Kas keuangan kelas</span>
       </div>
-      <form id="form-login" novalidate>
-        <div class="medan">
-          <label for="input-username">Username</label>
-          <input id="input-username" class="input" type="text" autocomplete="username" required maxlength="50">
+      <div class="login-hero">
+        <h1>Kas keuangan kelas</h1>
+        <p class="login-sub">Kelola keuangan kas kelas lebih rapi dan transparan</p>
+        <ul class="login-daftar">
+          <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Pencatatan kas mingguan, iuran tambahan, dan bukti nota terpusat.</span></li>
+          <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Pantau saldo kas, pemasukan, dan pengeluaran kelas secara akurat.</span></li>
+          <li><svg class="ikon ikon-cek"><use href="#i-cek"></use></svg><span>Daftar siswa belum bayar & notifikasi WhatsApp otomatis terpantau rapi.</span></li>
+        </ul>
+      </div>
+      <p class="login-kaki">Portal Admin, Guru, Bendahara & Siswa</p>
+    </div>
+    <div class="login-kanan">
+      <div class="kotak-login kartu">
+        <div class="kepala-login">
+          <h2>Masuk</h2>
+          <p class="redup kecil">Masukkan username dan password untuk mengakses pengelolaan kas kelas.</p>
         </div>
-        <div class="medan">
-          <label for="input-password">Password</label>
-          <div class="bungkus-pw">
-            <input id="input-password" class="input" type="password" autocomplete="current-password" required maxlength="100">
-            <button type="button" id="btn-intip-login" class="tombol-intip" aria-label="Tampilkan password">
-              <svg class="ikon"><use id="ikon-intip-login" href="#i-mata"></use></svg>
-            </button>
+        <form id="form-login" novalidate>
+          <div class="medan">
+            <label for="input-username">Username</label>
+            <input id="input-username" class="input" type="text" autocomplete="username" placeholder="Masukkan username" required maxlength="50">
           </div>
-        </div>
-        <button id="btn-masuk" class="tombol tombol-utama lebar-penuh" type="submit">Masuk</button>
-        <p class="bantuan">Lupa password? Hubungi Admin.</p>
-      </form>
+          <div class="medan">
+            <label for="input-password">Password</label>
+            <div class="bungkus-pw">
+              <input id="input-password" class="input" type="password" autocomplete="current-password" placeholder="Masukkan password" required maxlength="100">
+              <button type="button" id="btn-intip-login" class="tombol-intip" aria-label="Tampilkan password">
+                <svg class="ikon"><use id="ikon-intip-login" href="#i-mata"></use></svg>
+              </button>
+            </div>
+          </div>
+          <button id="btn-masuk" class="tombol tombol-utama lebar-penuh" type="submit">Masuk</button>
+          <p class="bantuan">Lupa password? Hubungi Admin.</p>
+        </form>
+      </div>
     </div>
   </section>
   <!-- ===== AKHIR BLOK: LOGIN ===== -->
@@ -55,7 +77,10 @@
   <div id="halaman-utama" class="layout disembunyikan">
     <aside class="sidebar">
       <div class="merek-sidebar">
-        <strong>Kas keuangan kelas</strong>
+        <div class="merek-baris">
+          <span class="logo-kotak logo-hijau"><svg class="ikon"><use href="#i-dompet"></use></svg></span>
+          <strong>Kas keuangan kelas</strong>
+        </div>
         <div class="info-akun">
           <span id="info-nama" class="teks-tebal"></span>
           <span id="info-peran" class="badge"></span>
@@ -103,24 +128,36 @@
         <div id="kartu-kas-kurang" class="kartu kartu-peringatan disembunyikan" data-kosongkan></div>
         <div id="kartu-status-siswa" class="kartu kartu-sorot disembunyikan" data-kosongkan></div>
 
-        <div class="strip-angka">
-          <div class="kartu kartu-angka">
-            <span class="label-angka">Saldo Kas Saat Ini</span>
-            <strong id="stat-saldo" class="nilai-angka">-</strong>
-            <span id="stat-saldo-ket" class="redup kecil">Otomatis dari arus kas</span>
+        <div class="strip-angka strip-dash">
+          <div class="kartu kartu-angka kartu-hero-saldo">
+            <div class="kepala-stat">
+              <span class="label-angka">Saldo Kas Saat Ini</span>
+              <svg class="ikon"><use href="#i-dompet"></use></svg>
+            </div>
+            <strong id="stat-saldo" class="nilai-angka nilai-besar">-</strong>
+            <span id="stat-saldo-ket" class="kecil ket-hero">Otomatis dari arus kas</span>
           </div>
           <div class="kartu kartu-angka">
-            <span class="label-angka">Pemasukan Bulan Ini</span>
+            <div class="kepala-stat">
+              <span class="label-angka">Total Pemasukan Bulan Ini</span>
+              <svg class="ikon teks-sukses"><use href="#i-masuk"></use></svg>
+            </div>
             <strong id="stat-masuk-bulan" class="nilai-angka teks-sukses">-</strong>
             <span id="stat-masuk-total" class="redup kecil">-</span>
           </div>
           <div class="kartu kartu-angka">
-            <span class="label-angka">Pengeluaran Bulan Ini</span>
-            <strong id="stat-keluar-bulan" class="nilai-angka teks-bahaya">-</strong>
+            <div class="kepala-stat">
+              <span class="label-angka">Total Pengeluaran Bulan Ini</span>
+              <svg class="ikon redup"><use href="#i-keluar-panah"></use></svg>
+            </div>
+            <strong id="stat-keluar-bulan" class="nilai-angka">-</strong>
             <span id="stat-keluar-total" class="redup kecil">-</span>
           </div>
           <div class="kartu kartu-angka">
-            <span class="label-angka">Kas Minggu Ini</span>
+            <div class="kepala-stat">
+              <span class="label-angka">Kas Minggu Ini</span>
+              <svg class="ikon teks-sukses"><use href="#i-siswa"></use></svg>
+            </div>
             <strong id="stat-iuran-bulan" class="nilai-angka">-</strong>
             <span id="stat-iuran-ket" class="redup kecil">-</span>
           </div>
@@ -129,27 +166,56 @@
         <div class="grid-dash">
           <div class="kartu">
             <div class="kepala-kartu">
-              <h3>Arus Kas 6 Bulan Terakhir</h3>
+              <div>
+                <h3>Pemasukan vs Pengeluaran (6 Bulan Terakhir)</h3>
+                <p class="redup kecil">Perbandingan arus kas masuk dan keluar bulanan</p>
+              </div>
               <span id="grafik-status" class="redup kecil"></span>
             </div>
             <div class="bungkus-grafik">
-              <canvas id="grafik-kas" height="220"></canvas>
+              <canvas id="grafik-kas" height="230"></canvas>
             </div>
           </div>
 
-          <div id="kartu-belum-lunas" class="kartu">
+          <div class="kartu">
             <div class="kepala-kartu">
-              <h3>Siswa Belum Lunas Minggu Ini</h3>
+              <div>
+                <h3>Pengeluaran per Kategori</h3>
+                <p id="ket-donut-bulan" class="redup kecil">Distribusi bulan berjalan</p>
+              </div>
+            </div>
+            <div class="bungkus-donut">
+              <canvas id="grafik-kategori" height="170"></canvas>
+              <div class="donut-tengah">
+                <strong id="donut-total">Rp 0</strong>
+                <span class="redup kecil">Total Keluar</span>
+              </div>
+            </div>
+            <div id="daftar-kat-keluar" class="daftar-kat-keluar" data-kosongkan></div>
+          </div>
+        </div>
+
+        <div id="kartu-belum-lunas" class="kartu">
+          <div class="kepala-kartu">
+            <div>
+              <div class="baris-judul-badge">
+                <h3>Belum Bayar Iuran Minggu Ini</h3>
+                <span id="badge-belum-lunas" class="badge badge-peringatan">0 Siswa</span>
+              </div>
+              <p id="ket-belum-lunas" class="redup kecil">Daftar siswa aktif yang belum melunasi kas minggu ini.</p>
+            </div>
+            <div class="baris-aksi">
               <button type="button" id="btn-lihat-rekap-dash" class="tombol kecil">Lihat Rekap</button>
+              <button type="button" id="btn-catat-dash" class="tombol tombol-utama kecil" data-roles="Admin,Bendahara">+ Catat Pembayaran</button>
             </div>
-            <div class="pembungkus-tabel">
-              <table class="tabel">
-                <thead>
-                  <tr><th>Siswa</th><th>Kelas</th><th class="rata-kanan">Kurang</th><th>Status</th><th>WA</th></tr>
-                </thead>
-                <tbody id="tbody-belum-lunas"></tbody>
-              </table>
-            </div>
+          </div>
+          <div class="pembungkus-tabel">
+            <table class="tabel">
+              <thead>
+                <tr><th>NIS</th><th>Nama Lengkap</th><th>Kelas</th><th>No HP</th><th class="rata-kanan">Sisa Tagihan</th><th>Status</th><th>WA</th></tr>
+              </thead>
+              <tbody id="tbody-belum-lunas"></tbody>
+            </table>
           </div>
         </div>
       </section>
